@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rooftop Sniper</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/kit.css">
+<style>
+  :root { --accent: #4fc3d9; --accent-dark: #0f3a44; --accent-hover: #17525f; --accent-border: #2f8ea0; --tint: rgba(8,24,32,.6);
+    --sub: #a8d0d8; --h-shadow: #001a22; }
+  canvas { cursor: none; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+
+<div id="menu" class="screen on">
+  <h1>ROOFTOP<br>SNIPER</h1>
+  <div class="sub">The survivors are hiding behind the barricade. You're on the roof.<br>Don't let anything through.</div>
+  <button data-act="start">START</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="menuAdmin">🔑 ADMIN</button>
+  <div class="help">
+    Move the mouse to aim the scope &nbsp;·&nbsp; <b>Click</b> to shoot &nbsp;·&nbsp; <kbd>R</kbd> reload<br>
+    Hold <kbd>Shift</kbd> or <kbd>Space</kbd> to hold your breath (steady aim) &nbsp;·&nbsp; <kbd>Esc</kbd> / <kbd>P</kbd> pause<br>
+    Headshots kill instantly and slow down time &nbsp;·&nbsp; Don't shoot the civilians!
+  </div>
+  <div class="best" id="bestTxt"></div>
+  <div class="best" id="coinTxt"></div>
+  <div class="warn">⚠ Contains blood and gore</div>
+</div>
+
+<div id="pause" class="screen">
+  <h2>PAUSE</h2>
+  <button data-act="resume">RESUME</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="pauseAdmin">🛠 ADMIN</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="row"><span>Sound</span><button data-toggle="sound"></button></div>
+  <div class="row"><span>Blood and gore</span><button data-toggle="gore"></button></div>
+  <div class="row"><span>Screen shake</span><button data-toggle="shake"></button></div>
+  <button data-act="back" style="margin-top:18px">BACK</button>
+</div>
+
+<div id="shop" class="screen">
+  <h2>🪙 SHOP</h2>
+  <div class="sub" id="shopCoins" style="margin:0 0 4px; color:#ffd860"></div>
+  <div style="color:#bba; font-size:14px">Upgrades work in all your runs from now on · you earn coins every time you play</div>
+  <div id="shopList"></div>
+  <button data-act="shopBack">BACK</button>
+</div>
+
+<div id="over" class="screen">
+  <h2>THE BARRICADE HAS FALLEN</h2>
+  <div class="stats" id="overStats"></div>
+  <div class="best" id="overCoins" style="font-size:20px;margin:-6px 0 14px"></div>
+  <button data-act="start">TRY AGAIN</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+</div>
+
+<script src="../shared/shop.js"></script>
+<script src="../shared/admin.js"></script>
+<script src="../shared/kit.js"></script>
+<script src="js/world.js"></script>
+<script src="js/zombies.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

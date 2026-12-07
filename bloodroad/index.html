@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood Road</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/kit.css">
+<style>
+  :root { --accent: #f0c030; --accent-dark: #4a3a08; --accent-hover: #6a5410; --accent-border: #b8901c; --tint: rgba(40,30,0,.55);
+    --sub: #e0d0a0; --h-shadow: #2a2000; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+
+<div id="menu" class="screen on">
+  <h1>BLOOD<br>ROAD</h1>
+  <div class="sub">The city is overrun. You have a car, a roof gun and half a tank of gas.<br>Drive.</div>
+  <button data-act="start">START</button>
+  <button data-act="shop">🪙 GARAGE</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="menuAdmin">🔑 ADMIN</button>
+  <div class="help">
+    <kbd>W</kbd> / <kbd>↑</kbd> gas &nbsp;·&nbsp; <kbd>S</kbd> / <kbd>↓</kbd> brake / reverse &nbsp;·&nbsp; <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> steer &nbsp;·&nbsp; <kbd>Space</kbd> nitro<br>
+    Hold <b>click</b> to fire the roof gun at the mouse &nbsp;·&nbsp; <kbd>Esc</kbd> / <kbd>P</kbd> pause<br>
+    Grab ⛽ fuel cans before the tank runs dry &nbsp;·&nbsp; Swerve hard to shake off zombies on the car &nbsp;·&nbsp; Shoot bloaters before you hit them
+  </div>
+  <div class="best" id="bestTxt"></div>
+  <div class="best" id="coinTxt"></div>
+  <div class="warn">⚠ Contains blood and gore</div>
+</div>
+
+<div id="pause" class="screen">
+  <h2>PAUSE</h2>
+  <button data-act="resume">RESUME</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="pauseAdmin">🛠 ADMIN</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="row"><span>Sound</span><button data-toggle="sound"></button></div>
+  <div class="row"><span>Blood and gore</span><button data-toggle="gore"></button></div>
+  <div class="row"><span>Screen shake</span><button data-toggle="shake"></button></div>
+  <button data-act="back" style="margin-top:18px">BACK</button>
+</div>
+
+<div id="shop" class="screen">
+  <h2>🪙 GARAGE</h2>
+  <div class="sub" id="shopCoins" style="margin:0 0 4px; color:#ffd860"></div>
+  <div style="color:#bba; font-size:14px">Upgrades work on every drive from now on · you earn coins every time you play</div>
+  <div id="shopList"></div>
+  <button data-act="shopBack">BACK</button>
+</div>
+
+<div id="over" class="screen">
+  <h2 id="overTitle">YOUR CAR IS WRECKED</h2>
+  <div class="stats" id="overStats"></div>
+  <div class="best" id="overCoins" style="font-size:20px;margin:-6px 0 14px"></div>
+  <button data-act="start">DRIVE AGAIN</button>
+  <button data-act="shop">🪙 GARAGE</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+</div>
+
+<script src="../shared/shop.js"></script>
+<script src="../shared/admin.js"></script>
+<script src="../shared/kit.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/car.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

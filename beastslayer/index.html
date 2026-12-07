@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beast Slayer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/kit.css">
+<style>
+  :root { --accent: #b070ff; --accent-dark: #3a1a5a; --accent-hover: #50287a; --accent-border: #8a50c8; --tint: rgba(30,10,45,.6);
+    --sub: #d0b8e8; --h-shadow: #1a0030; }
+  #cards { display: flex; gap: 16px; margin: 6px 0 16px; flex-wrap: wrap; justify-content: center; max-width: 1000px; }
+  .card { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 210px; min-width: 0; min-height: 230px; padding: 18px 14px;
+    margin: 0; background: #1e1228; border: 2px solid var(--accent-border); border-radius: 12px; letter-spacing: 0; transition: transform .12s; }
+  .card:hover { background: #2e1a40; transform: translateY(-5px); }
+  .ci { font-size: 52px; line-height: 1; }
+  .cn { font: 22px Impact, 'Arial Black', sans-serif; color: var(--accent); letter-spacing: 1px; }
+  .cd { font: 15px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #ddd; line-height: 1.4; }
+  .cl { margin-top: auto; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #aaa; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+
+<div id="menu" class="screen on">
+  <h1>BEAST<br>SLAYER</h1>
+  <div class="sub">Five monsters wait in the pit. No small fry – only bosses.<br>Then they come back stronger.</div>
+  <button data-act="start">START</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="menuAdmin">🔑 ADMIN</button>
+  <div class="help">
+    <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / arrows to move &nbsp;·&nbsp; aim with the mouse &nbsp;·&nbsp; hold <b>click</b> to shoot<br>
+    <kbd>Shift</kbd> or <kbd>Space</kbd> to dash – you can't be hurt while dashing &nbsp;·&nbsp; <kbd>Esc</kbd> / <kbd>P</kbd> pause<br>
+    Red zones show where an attack will land – get out before they fill up &nbsp;·&nbsp; After each boss you pick an upgrade card
+  </div>
+  <div class="best" id="bestTxt"></div>
+  <div class="best" id="coinTxt"></div>
+  <div class="warn">⚠ Contains blood and gore</div>
+</div>
+
+<div id="pick" class="screen">
+  <h2 id="pickTitle">BOSS SLAIN!</h2>
+  <div class="sub" id="pickSub" style="margin-top:0">Choose an upgrade for this run</div>
+  <div id="cards"></div>
+  <button data-act="reroll" id="rerollBtn">🔄 REROLL</button>
+</div>
+
+<div id="pause" class="screen">
+  <h2>PAUSE</h2>
+  <button data-act="resume">RESUME</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="pauseAdmin">🛠 ADMIN</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="row"><span>Sound</span><button data-toggle="sound"></button></div>
+  <div class="row"><span>Blood and gore</span><button data-toggle="gore"></button></div>
+  <div class="row"><span>Screen shake</span><button data-toggle="shake"></button></div>
+  <button data-act="back" style="margin-top:18px">BACK</button>
+</div>
+
+<div id="shop" class="screen">
+  <h2>🪙 SHOP</h2>
+  <div class="sub" id="shopCoins" style="margin:0 0 4px; color:#ffd860"></div>
+  <div style="color:#bba; font-size:14px">Upgrades work in all your runs from now on · you earn coins every time you play</div>
+  <div id="shopList"></div>
+  <button data-act="shopBack">BACK</button>
+</div>
+
+<div id="over" class="screen">
+  <h2>YOU WERE DEVOURED</h2>
+  <div class="stats" id="overStats"></div>
+  <div class="best" id="overCoins" style="font-size:20px;margin:-6px 0 14px"></div>
+  <button data-act="start">TRY AGAIN</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+</div>
+
+<script src="../shared/shop.js"></script>
+<script src="../shared/admin.js"></script>
+<script src="../shared/kit.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/hazards.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/player.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

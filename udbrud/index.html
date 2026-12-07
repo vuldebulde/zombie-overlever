@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outbreak</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #eee; user-select: none;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; background: #0b0a08; cursor: crosshair; }
+  .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
+    text-align: center; z-index: 5; background: radial-gradient(ellipse at center, rgba(40,22,0,.55), rgba(0,0,0,.93)); }
+  .screen.on { display: flex; }
+  h1 { font-family: Impact, 'Arial Black', sans-serif; font-size: min(13vw, 130px); line-height: .95; margin: 0; letter-spacing: 6px;
+    color: #e8a33a; text-shadow: 0 0 26px #6a3a00, 0 6px 0 #3a1e00; }
+  h2 { font-family: Impact, 'Arial Black', sans-serif; font-size: 58px; margin: 0 0 12px; color: #e8a33a; text-shadow: 0 4px 0 #3a1e00; }
+  #over h2 { color: #d22; text-shadow: 0 4px 0 #300; }
+  .sub { color: #d8c8a8; margin: 10px 0 26px; font-size: 18px; max-width: 640px; line-height: 1.5; }
+  button { font: 22px Impact, 'Arial Black', sans-serif; letter-spacing: 2px; background: #5a3500; color: #fff; border: 2px solid #b07020;
+    border-radius: 6px; padding: 11px 36px; margin: 6px; min-width: 280px; cursor: pointer; box-shadow: 0 4px 0 #2a1600; }
+  button:hover { background: #7a4a08; }
+  button.sel { background: #c07a18; border-color: #ffc060; }
+  .row { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 6px 0; font-size: 18px; }
+  .row button { min-width: 0; padding: 8px 18px; font-size: 18px; }
+  .label { margin-top: 12px; color: #d8c8a8; }
+  .help { margin-top: 22px; color: #aaa; font-size: 15px; line-height: 1.8; }
+  .warn { margin-top: 12px; color: #a55; font-size: 13px; }
+  .best { margin-top: 10px; color: #e0c070; font-size: 16px; min-height: 20px; }
+  kbd { background: #222; border: 1px solid #555; border-radius: 4px; padding: 1px 6px; color: #fff; font-size: 13px; }
+  .stats { font-size: 20px; line-height: 1.8; margin-bottom: 18px; color: #ddd; }
+  #shop { --shop-accent: #e8a33a; }
+  .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 930px; margin: 4px 0 18px; }
+  .modes button.mode { width: 290px; min-width: 0; margin: 0; padding: 16px 18px 14px; text-align: left; display: flex; flex-direction: column; gap: 6px;
+    background: rgba(40,24,4,.85); border: 2px solid #6a4510; box-shadow: 0 4px 0 #1a0e00; letter-spacing: 1px; }
+  .modes button.mode:hover { background: rgba(90,55,8,.9); border-color: #e8a33a; transform: translateY(-2px); }
+  .mode b { font-size: 26px; color: #e8a33a; font-weight: normal; }
+  .mode span { font: 15px/1.45 system-ui, -apple-system, sans-serif; color: #d8c8a8; letter-spacing: 0; }
+  .mode i { font: 13px system-ui, sans-serif; color: #e0c070; font-style: normal; letter-spacing: 0; margin-top: 2px; }
+  .mode.m-belejring b { color: #c79bff; } .mode.m-belejring { border-color: #4a3470; }
+  .mode.m-mareridt b { color: #ff4a3a; } .mode.m-mareridt { border-color: #6a1010; }
+  .mode.m-kodbjerg b { color: #ff9a80; } .mode.m-kodbjerg { border-color: #6a2a20; }
+  .mode.m-sandkasse b { color: #9fdf6a; } .mode.m-sandkasse { border-color: #2e5a1a; }
+  .stats .gore { margin-top: 14px; padding: 10px 18px; border: 1px solid #5a0000; border-radius: 8px; background: rgba(60,0,0,.45);
+    font-size: 16px; line-height: 1.9; color: #f0c0c0; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+
+<div id="menu" class="screen on">
+  <h1>OUTBREAK</h1>
+  <div class="sub">By day you gather scrap and build walls, traps and turrets around the bunker.<br>By night the mutants come. If the bunker falls, it's over.</div>
+  <button data-act="modes">PLAY</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="menuAdmin">🔑 ADMIN</button>
+  <div class="help">
+    <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk &nbsp;·&nbsp; Aim with the mouse &nbsp;·&nbsp; <b>Click</b> shoot &nbsp;·&nbsp; <kbd>G</kbd> grenade<br>
+    Hold <kbd>E</kbd> at a scrap pile: gather scrap &nbsp;·&nbsp; <kbd>B</kbd> build (<kbd>1</kbd>–<kbd>7</kbd> choose, click to build/repair) &nbsp;·&nbsp; <kbd>X</kbd> remove buildings<br>
+    <kbd>N</kbd> start the night right away &nbsp;·&nbsp; <kbd>1</kbd>–<kbd>3</kbd> / scroll: switch weapon &nbsp;·&nbsp; <kbd>Esc</kbd> / <kbd>P</kbd> pause<br>
+    Everything works with a normal click – you can also click directly on the build bar and the weapons
+  </div>
+  <div class="best" id="bestTxt"></div>
+  <div class="best" id="coinTxt"></div>
+  <div class="warn">⚠ Contains lots of blood and gore</div>
+</div>
+
+<div id="modes" class="screen">
+  <h2>CHOOSE GAME MODE</h2>
+  <div class="modes">
+    <button class="mode m-klassisk" data-mode="klassisk"><b>CLASSIC</b><span>Gather scrap and build by day. Survive the mutants by night. The Flesh Mountain comes every 5th night.</span><i id="rec-klassisk"></i></button>
+    <button class="mode m-belejring" data-mode="belejring"><b>SIEGE</b><span>No days. The waves keep coming and keep growing. You get scrap from dead mutants – build in the middle of the fight.</span><i id="rec-belejring"></i></button>
+    <button class="mode m-mareridt" data-mode="mareridt"><b>NIGHTMARE</b><span>Only one life. Stronger mutants, less scrap, longer and darker nights.</span><i id="rec-mareridt"></i></button>
+    <button class="mode m-kodbjerg" data-mode="kodbjerg"><b>FLESH MOUNTAIN HUNT</b><span>A Flesh Mountain every single night – and they get bigger and more numerous. Turrets and shotgun from day 1.</span><i id="rec-kodbjerg"></i></button>
+    <button class="mode m-sandkasse" data-mode="sandkasse"><b>SANDBOX</b><span>Infinite scrap and everything unlocked. You choose which mutants come, and how many.</span><i id="rec-sandkasse"></i></button>
+  </div>
+  <button data-act="menu">BACK</button>
+</div>
+
+<div id="pause" class="screen">
+  <h2>PAUSE</h2>
+  <button data-act="resume">RESUME</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="pauseAdmin">🛠 ADMIN</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="label">Gore level</div>
+  <div class="row"><button data-gore="0">NORMAL</button><button data-gore="1">HEAVY</button><button data-gore="2">EXTREME</button></div>
+  <div class="row"><span>Sound</span><button data-toggle="sound"></button></div>
+  <div class="row"><span>Blood on screen</span><button data-toggle="screenBlood"></button></div>
+  <div class="row"><span>Screen shake</span><button data-toggle="shake"></button></div>
+  <button data-act="back" style="margin-top:18px">BACK</button>
+</div>
+
+<div id="shop" class="screen">
+  <h2>🪙 SHOP</h2>
+  <div class="sub" id="shopCoins" style="margin:0 0 4px; color:#ffd860"></div>
+  <div style="color:#aa9; font-size:14px">Upgrades work in all game modes · Nightmare gives 1.5 times as many coins · Sandbox gives none</div>
+  <div id="shopList"></div>
+  <button data-act="shopBack">BACK</button>
+</div>
+
+<div id="over" class="screen">
+  <h2 id="overTitle">THE BUNKER HAS FALLEN</h2>
+  <div class="stats" id="overStats"></div>
+  <div class="best" id="overCoins" style="font-size:20px;margin:-6px 0 14px"></div>
+  <button data-act="start">TRY AGAIN</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="modes">CHANGE GAME MODE</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+</div>
+
+<script src="../shared/shop.js"></script>
+<script src="../shared/admin.js"></script>
+<script src="js/core.js"></script>
+<script src="js/world.js"></script>
+<script src="js/gore.js"></script>
+<script src="js/build.js"></script>
+<script src="js/mobs.js"></script>
+<script src="js/player.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

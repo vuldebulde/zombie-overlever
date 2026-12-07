@@ -1,0 +1,27 @@
+/* Fælles udseende til de nye spil – hvert spil sætter sine egne farver i :root (--accent osv.) */
+:root { --accent: #c00; --accent-dark: #5a0000; --accent-hover: #8a0000; --accent-border: #a00; --tint: rgba(45,0,0,.55);
+  --sub: #c9a9a9; --h-shadow: #300; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #eee; user-select: none;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+#wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+canvas { display: block; background: #0b0908; cursor: crosshair; }
+.screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
+  text-align: center; z-index: 5; background: radial-gradient(ellipse at center, var(--tint), rgba(0,0,0,.93)); }
+.screen.on { display: flex; }
+h1 { font-family: Impact, 'Arial Black', sans-serif; font-size: min(11vw, 108px); line-height: .95; margin: 0; letter-spacing: 4px;
+  color: var(--accent); text-shadow: 0 0 24px var(--accent-dark), 0 6px 0 var(--h-shadow); font-weight: normal; }
+h2 { font-family: Impact, 'Arial Black', sans-serif; font-size: 58px; margin: 0 0 12px; color: var(--accent); text-shadow: 0 4px 0 var(--h-shadow); font-weight: normal; }
+.sub { color: var(--sub); margin: 10px 0 26px; font-size: 18px; }
+button { font: 22px Impact, 'Arial Black', sans-serif; letter-spacing: 2px; background: var(--accent-dark); color: #fff;
+  border: 2px solid var(--accent-border); border-radius: 6px; padding: 11px 36px; margin: 6px; min-width: 280px; cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0,0,0,.5); }
+button:hover { background: var(--accent-hover); }
+button.sel { background: var(--accent); }
+.row { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 6px 0; font-size: 18px; }
+.row button { min-width: 0; padding: 8px 18px; font-size: 18px; }
+.help { margin-top: 22px; color: #aaa; font-size: 15px; line-height: 1.8; }
+.warn { margin-top: 12px; color: #a55; font-size: 13px; }
+.best { margin-top: 10px; color: #e0c070; font-size: 16px; min-height: 20px; }
+kbd { background: #222; border: 1px solid #555; border-radius: 4px; padding: 1px 6px; color: #fff; font-size: 13px; }
+.stats { font-size: 20px; line-height: 1.8; margin-bottom: 18px; color: #ddd; }
+#shop { --shop-accent: var(--accent); }

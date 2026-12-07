@@ -1,3 +1,4 @@
 .remember/
 .playwright-mcp/
 .DS_Store
+.dev/

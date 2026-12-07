@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mutant Bloodbath</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #eee; user-select: none;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; background: #0b0908; cursor: crosshair; }
+  .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
+    text-align: center; z-index: 5; background: radial-gradient(ellipse at center, rgba(45,0,0,.55), rgba(0,0,0,.93)); }
+  .screen.on { display: flex; }
+  h1 { font-family: Impact, 'Arial Black', sans-serif; font-size: min(11vw, 112px); line-height: .95; margin: 0; letter-spacing: 4px;
+    color: #b00000; text-shadow: 0 0 24px #600, 0 6px 0 #3a0000; }
+  h2 { font-family: Impact, 'Arial Black', sans-serif; font-size: 58px; margin: 0 0 12px; color: #c00; text-shadow: 0 4px 0 #300; }
+  .sub { color: #c9a9a9; margin: 10px 0 26px; font-size: 18px; }
+  button { font: 22px Impact, 'Arial Black', sans-serif; letter-spacing: 2px; background: #5a0000; color: #fff; border: 2px solid #a00;
+    border-radius: 6px; padding: 11px 36px; margin: 6px; min-width: 280px; cursor: pointer; box-shadow: 0 4px 0 #200; }
+  button:hover { background: #8a0000; }
+  button.sel { background: #d00; border-color: #f55; }
+  .row { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 6px 0; font-size: 18px; }
+  .row button { min-width: 0; padding: 8px 18px; font-size: 18px; }
+  .label { margin-top: 12px; color: #c9a9a9; }
+  .help { margin-top: 22px; color: #aaa; font-size: 15px; line-height: 1.8; }
+  .warn { margin-top: 12px; color: #a55; font-size: 13px; }
+  #shop { --shop-accent: #c00; }
+  .best { margin-top: 10px; color: #e0c070; font-size: 16px; min-height: 20px; }
+  kbd { background: #222; border: 1px solid #555; border-radius: 4px; padding: 1px 6px; color: #fff; font-size: 13px; }
+  .stats { font-size: 20px; line-height: 1.8; margin-bottom: 18px; color: #ddd; }
+  .stats .gore { margin-top: 14px; padding: 10px 18px; border: 1px solid #5a0000; border-radius: 8px; background: rgba(60,0,0,.45);
+    font-size: 16px; line-height: 1.9; color: #f0c0c0; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+
+<div id="menu" class="screen on">
+  <h1>MUTANT<br>BLOODBATH</h1>
+  <div class="sub">The lab has gone haywire. Shoot anything that moves.</div>
+  <button data-act="start">START</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="menuAdmin">🔑 ADMIN</button>
+  <div class="help">
+    <kbd>A</kbd> <kbd>D</kbd> walk &nbsp;·&nbsp; <kbd>W</kbd> / <kbd>Space</kbd> jump (double jump) &nbsp;·&nbsp; <kbd>S</kbd> drop down from a platform<br>
+    Aim with the mouse &nbsp;·&nbsp; <b>Left click</b> shoot (hold down) &nbsp;·&nbsp; <kbd>G</kbd> / <b>right click</b> throw grenade<br>
+    <kbd>1</kbd>–<kbd>4</kbd> or scroll: switch weapon &nbsp;·&nbsp; <kbd>Esc</kbd> / <kbd>P</kbd> pause
+  </div>
+  <div class="best" id="bestTxt"></div>
+  <div class="best" id="coinTxt"></div>
+  <div class="warn">⚠ Contains extreme amounts of blood and gore</div>
+</div>
+
+<div id="pause" class="screen">
+  <h2>PAUSE</h2>
+  <button data-act="resume">RESUME</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="pauseAdmin">🛠 ADMIN</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="label">Gore level</div>
+  <div class="row"><button data-gore="0">NORMAL</button><button data-gore="1">HEAVY</button><button data-gore="2">EXTREME</button></div>
+  <div class="row"><span>Sound</span><button data-toggle="sound"></button></div>
+  <div class="row"><span>Blood on screen</span><button data-toggle="screenBlood"></button></div>
+  <div class="row"><span>Screen shake</span><button data-toggle="shake"></button></div>
+  <button data-act="back" style="margin-top:18px">BACK</button>
+</div>
+
+<div id="shop" class="screen">
+  <h2>🪙 SHOP</h2>
+  <div class="sub" id="shopCoins" style="margin:0 0 4px; color:#ffd860"></div>
+  <div style="color:#a99; font-size:14px">Upgrades work in all your runs from now on · you earn coins every time you play</div>
+  <div id="shopList"></div>
+  <button data-act="shopBack">BACK</button>
+</div>
+
+<div id="over" class="screen">
+  <h2>YOU WERE SLAUGHTERED</h2>
+  <div class="stats" id="overStats"></div>
+  <div class="best" id="overCoins" style="font-size:20px;margin:-6px 0 14px"></div>
+  <button data-act="start">TRY AGAIN</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+</div>
+
+<script src="../shared/shop.js"></script>
+<script src="../shared/admin.js"></script>
+<script src="js/core.js"></script>
+<script src="js/gore.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/player.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
