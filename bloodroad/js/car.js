@@ -119,6 +119,9 @@ function updateBullets(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     const s = b.y - camY;
     if (b.life <= 0 || s < -60 || s > VH + 60 || b.x < 0 || b.x > VW) { b.dead = true; continue; }
+    if (boss && Math.abs(b.x - boss.x) < boss.w / 2 && Math.abs(b.y - boss.y) < boss.h / 2) {   // 👑 rammer bossen
+      b.dead = true; damageBoss(gunDmg()); addFx('spark', b.x, b.y, 5, 0.2, rand(-90, 90), rand(60, 160)); sfx('hit'); continue;
+    }
     for (const e of zombies) {
       if (e.dead || !segHit(x0, y0, b.x, b.y, e.x, e.y, e.T.r + 2)) continue;
       b.dead = true; hitZombie(e, gunDmg(), b); break;

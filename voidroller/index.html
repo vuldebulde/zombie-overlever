@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Void Roller</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/kit.css">
+<style>
+  :root { --accent: #ff4fd8; --accent-dark: #4a0f46; --accent-hover: #6e1a68; --accent-border: #d040b8; --tint: rgba(40,8,50,.55);
+    --sub: #f0c0e8; --h-shadow: #2a0030; }
+  canvas { background: #1a0830; }
+  .screen { background: radial-gradient(ellipse at center, var(--tint), rgba(8,0,16,.9)); }
+  .warn { color: #c9a; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+
+<div id="menu" class="screen on">
+  <h1>VOID<br>ROLLER</h1>
+  <div class="sub">A glowing ball. An endless road in the sky. Don't look down.</div>
+  <button data-act="start">START</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="menuAdmin">🔑 ADMIN</button>
+  <div class="help">
+    <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> to steer &nbsp;·&nbsp; <kbd>Esc</kbd> / <kbd>P</kbd> pause<br>
+    Dodge the red blocks · stay on the road · <b style="color:#7fffd0">green pads</b> launch you over gaps · <b style="color:#ffd040">yellow stripes</b> boost<br>
+    Grab crystals 💎 for coins · it gets faster the further you roll
+  </div>
+  <div class="best" id="bestTxt"></div>
+  <div class="best" id="coinTxt"></div>
+</div>
+
+<div id="pause" class="screen">
+  <h2>PAUSE</h2>
+  <button data-act="resume">RESUME</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="pauseAdmin">🛠 ADMIN</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="row"><span>Sound</span><button data-toggle="sound"></button></div>
+  <div class="row"><span>Screen shake</span><button data-toggle="shake"></button></div>
+  <button data-act="back" style="margin-top:18px">BACK</button>
+</div>
+
+<div id="shop" class="screen">
+  <h2>🪙 SHOP</h2>
+  <div class="sub" id="shopCoins" style="margin:0 0 4px; color:#ffd860"></div>
+  <div style="color:#cab; font-size:14px">Upgrades work in all your runs from now on · you earn coins every time you play</div>
+  <div id="shopList"></div>
+  <button data-act="shopBack">BACK</button>
+</div>
+
+<div id="over" class="screen">
+  <h2 id="overTitle">YOU FELL</h2>
+  <div class="stats" id="overStats"></div>
+  <div class="best" id="overCoins" style="font-size:20px;margin:-6px 0 14px"></div>
+  <button data-act="start">TRY AGAIN</button>
+  <button data-act="shop">🪙 SHOP</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+</div>
+
+<script src="../shared/shop.js"></script>
+<script src="../shared/admin.js"></script>
+<script src="../shared/kit.js"></script>
+<script src="js/track.js"></script>
+<script src="js/ball.js"></script>
+<script src="js/render.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

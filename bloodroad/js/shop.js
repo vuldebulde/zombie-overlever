@@ -38,7 +38,7 @@ const magnetR = () => 60 + 45 * up('magnet');
 
 // mønter for turen indtil nu – og udbetaling, der kun kan ske én gang pr. tur
 let paid = true;
-function runCoins() { return Math.round((meters / 80 + kills * 0.15 + scrap * 0.3) * (1 + 0.15 * up('greed'))); }
+function runCoins() { return Math.round((meters / 80 + kills * 0.15 + scrap * 0.3 + bossKills * 30) * (1 + 0.15 * up('greed'))); }
 function payout() {
   if (paid) return 0;
   paid = true;

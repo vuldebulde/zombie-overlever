@@ -277,6 +277,8 @@ const SFX = {
   wood()    { if (throttle('wood', 45)) { noise(0.05, 900, 300, 0.18, 'bandpass', 3); tone(0.05, 260, 140, 0.06, 'triangle'); } },
   stone()   { if (throttle('stone', 45)) { noise(0.04, 4000, 1800, 0.14, 'bandpass', 4); tone(0.03, 900, 500, 0.03, 'square'); } },
   timber()  { noise(0.45, 2200, 150, 0.45, 'bandpass', 0.8); tone(0.35, 120, 38, 0.22, 'triangle'); tone(0.12, 420, 160, 0.06, 'sawtooth', 0.04); },
+  scream()  { if (throttle('scream', 250)) { tone(0.55, 900, 1500, 0.09, 'sawtooth'); tone(0.55, 1210, 1900, 0.06, 'square'); noise(0.5, 3000, 1500, 0.15, 'bandpass', 3); } },
+  flame()   { noise(1.4, 700, 300, 0.4, 'bandpass', 0.8); noise(1.4, 3000, 1500, 0.12, 'highpass'); },
   crumble() { noise(0.5, 1200, 60, 0.55); tone(0.3, 95, 30, 0.26, 'sine'); noise(0.2, 5000, 1500, 0.12, 'bandpass', 2); },
   bossWarn() { tone(1.4, 70, 45, 0.22, 'sawtooth'); tone(1.4, 105, 68, 0.12, 'sawtooth', 0.12); noise(1.2, 300, 60, 0.3); },
   roar()    { noise(0.8, 450, 90, 0.55, 'bandpass', 1.2); tone(0.7, 95, 48, 0.25, 'sawtooth'); },
@@ -403,12 +405,18 @@ const maxZombies = () => MAX_ZOMBIES + Math.round(clamp((elapsed - 480) / 480, 0
 // 👑 Bosser: første efter 2:30, så hvert 3. minut (falder aldrig sammen med en horde)
 const BOSS_FIRST = 150, BOSS_EVERY = 180;
 const BOSS_CALM = 2.5;     // under bosskampen kommer almindelige zombier 2,5× sjældnere
+// hver boss har sine egne angreb (atks køres i rækkefølge) og et tip der vises når den kommer
 const BOSSES = [
-  { name: 'The Zombie King',  body: '#6a3a9a', glow: '#c38cff' },
-  { name: 'The Slime Giant',  body: '#3d7a35', glow: '#9dff6a' },
-  { name: 'The Bonecrusher',  body: '#7d6a4d', glow: '#ffd27a' },
-  { name: 'The Fire Beast',   body: '#8a2f22', glow: '#ff8a3a' },
-  { name: 'The Doomsday Zombie', body: '#2a2a33', glow: '#ff3b5c' },
+  { name: 'The Zombie King',  body: '#6a3a9a', glow: '#c38cff', atks: ['charge', 'graves', 'summon', 'graves'],
+    hint: 'Get out of the purple graves before the dead climb out!' },
+  { name: 'The Slime Giant',  body: '#3d7a35', glow: '#9dff6a', atks: ['spit', 'slimerain', 'charge', 'slimerain'], trail: true,
+    hint: 'Slime falls from the sky – and it leaves a trail of acid' },
+  { name: 'The Bonecrusher',  body: '#7d6a4d', glow: '#ffd27a', atks: ['leap', 'charge3', 'summon', 'leap'],
+    hint: 'Run from the shadow – that is where it lands!' },
+  { name: 'The Fire Beast',   body: '#8a2f22', glow: '#ff8a3a', atks: ['breath', 'firering', 'charge', 'breath'],
+    hint: 'Get behind it, and run through the gap in the ring of fire' },
+  { name: 'The Doomsday Zombie', body: '#2a2a33', glow: '#ff3b5c', atks: ['barrage', 'charge', 'laser', 'summon', 'barrage', 'spit'],
+    hint: 'Dodge the crosshairs – and DASH through the laser!' },
 ];
 const bossLook = n => BOSSES[(n - 1) % BOSSES.length];
 const bossName = n => bossLook(n).name + (n > BOSSES.length ? ' ' + (Math.floor((n - 1) / BOSSES.length) + 1) : '');
@@ -423,11 +431,21 @@ const ZOMBIE_TYPES = {
   spitter: { r: 13, speed: 52, hp: 30, dmg: 10, xp: 3, color: '#4fa88a' },   // spytter på afstand
   leaper:  { r: 12, speed: 72, hp: 32, dmg: 14, xp: 3, color: '#b0603e' },   // springer på dig
   gunner:  { r: 14, speed: 50, hp: 40, dmg: 12, xp: 4, color: '#6b7d3a' },   // zombiesoldat med gevær
+  riot:     { r: 16, speed: 46, hp: 70, dmg: 16, xp: 5, color: '#4f6a5a' },  // skjold foran: skud forfra gør kun 30 %
+  screamer: { r: 13, speed: 50, hp: 40, dmg: 10, xp: 5, color: '#a87a8a' },  // skriger → zombierne omkring bliver rasende
+  burrower: { r: 13, speed: 60, hp: 50, dmg: 12, xp: 5, color: '#7a6a4a' },  // graver sig ned og dukker op under dig
+  splitter: { r: 18, speed: 48, hp: 60, dmg: 14, xp: 4, color: '#8a5a7a' },  // deler sig i 3 små når den dør
+  mini:     { r: 9,  speed: 120, hp: 8, dmg: 7,  xp: 1, color: '#b07aa0' },  // splitterens unger (kommer kun fra en splitter)
 };
 
-const SPECIAL = new Set(['bloater', 'spitter', 'leaper', 'gunner']);   // zombier med deres egen hjerne (updateMutant)
+const SPECIAL = new Set(['bloater', 'spitter', 'leaper', 'gunner', 'riot', 'screamer', 'burrower', 'splitter']);   // zombier med deres egen hjerne (updateMutant)
 function pickZombieType(t) {
   const r = Math.random(), m = clamp((t - 600) / 600, 0, 1);   // efter 10 min bliver mutanterne hyppigere
+  const q = Math.random(), k = 0.025 + m * 0.025;                // de nye zombier: hver 2,5 % (op til 5 % sent)
+  if (t > 270 && q < k) return 'riot';                           // skjold efter 4:30
+  if (t > 330 && q < k * 2) return 'screamer';                   // skrigere efter 5:30
+  if (t > 390 && q < k * 3) return 'burrower';                   // gravere efter 6:30
+  if (t > 450 && q < k * 4) return 'splitter';                   // splittere efter 7:30
   if (t > GUNNER_FROM && Math.random() < 0.04 + m * 0.03) return 'gunner';   // zombiesoldater efter 3:30
   if (t > 300 && r < 0.05 + m * 0.03) return 'leaper';    // springere efter 5 min
   if (t > 240 && r < 0.11 + m * 0.07) return 'spitter';   // spyttere efter 4 min
@@ -1638,7 +1656,7 @@ const zHpScale = () => hpScaleAt(elapsed) * levelScale();
 const MUTANT_FROM = 360, VEHICLE_FROM = 120, GUN_FROM = 240, TANK_FROM = 360, GUNNER_FROM = 210;   // hvornår de forskellige dukker op (sek)
 const mutantChance = t => t < MUTANT_FROM ? 0 : Math.min(0.35, 0.04 + (t - MUTANT_FROM) / 1500);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-let acid = [], artillery = [], seen = new Set(), nextVehicle = VEHICLE_FROM;
+let acid = [], artillery = [], bossFx = [], seen = new Set(), nextVehicle = VEHICLE_FROM;
 
 const ANNOUNCE = {
   bloater: ['🤢 BLOATERS', 'They burst into acid – shoot them from a distance!', '#b5d94a'],
@@ -1649,6 +1667,10 @@ const ANNOUNCE = {
   ztank:   ['🪖 ZOMBIE TANK!', 'Get away from the red crosshairs!', '#ff4a4a'],
   gunner:  ['🔫 ZOMBIE SOLDIERS!', 'When the red laser blinks, they shoot – step aside!', '#ff5a5a'],
   gun:     ['🛻 MACHINE GUN PICKUP!', 'It drives around you and shoots – watch the laser', '#ffb347'],
+  riot:     ['🛡️ RIOT ZOMBIES', 'Their shield blocks bullets from the front – shoot it to pieces or hit them from the side', '#9ad0b0'],
+  screamer: ['📢 SCREAMERS', 'Their scream makes nearby zombies faster – kill them first!', '#ff7ab0'],
+  burrower: ['🕳️ BURROWERS', 'They dig under you – move when the ground shakes!', '#d0a860'],
+  splitter: ['🧬 SPLITTERS', 'They split into 3 small zombies when they die', '#d08ac0'],
 };
 function announce(k) {
   if (seen.has(k)) return;
@@ -1793,8 +1815,54 @@ function updateMutant(z, dt, ux, uy, d, sp) {
       return;
     }
     z.x += ux * sp * dt; z.y += uy * sp * dt;
+  } else if (z.kind === 'screamer') {
+    if (z.st > 0) {                                      // trækker vejret ind … og skriger
+      z.st -= dt;
+      z.squash = 0.7;
+      if (z.st <= 0) {
+        const R = SCREAM_R;
+        eachZombieNear(z.x, z.y, R, q => {
+          if (q === z || q.boss || q.vehicle || q.hp <= 0 || q.kind === 'screamer') return;
+          if ((q.x - z.x) ** 2 + (q.y - z.y) ** 2 < R * R) q.rage = 4;
+        });
+        rings.push({ x: z.x, y: z.y, r: z.r, maxR: R, life: 0.5, max: 0.5, color: '#ff7ab0' });
+        SFX.scream();
+        z.cd = rand(5, 7);
+      }
+      return;
+    }
+    if (z.cd <= 0 && d < 600 && Math.abs(z.x - cam.x) < W / 2 && Math.abs(z.y - cam.y) < H / 2) { z.st = 0.7; return; }
+    // holder sig bag de andre: kom nærmere langt væk, gå baglæns tæt på, ellers sidelæns
+    const m = d > 380 ? 1 : d < 260 ? -0.7 : 0, s = m ? 0 : 0.45 * z.side;
+    z.x += (ux * m - uy * s) * sp * dt;
+    z.y += (uy * m + ux * s) * sp * dt;
+    if (Math.random() < dt * 0.3) z.side *= -1;
+  } else if (z.kind === 'burrower') {
+    if (z.st === 0) {                                    // under jorden: hurtig, og kan hverken ses eller rammes
+      z.x += ux * sp * 1.7 * dt; z.y += uy * sp * 1.7 * dt;
+      if (Math.random() < dt * 10) burst(z.x, z.y, '#6b5a40', 1, 60, 3);
+      if (d < 26) { z.st = 1; z.fuse = 0.75; SFX.crumble(); }   // lige under dig → jorden ryster
+      return;
+    }
+    if (z.st === 1) {                                    // jorden ryster … og den bryder op
+      z.fuse -= dt;
+      if (z.fuse <= 0) {
+        z.st = 2; z.under = false; z.fuse = rand(3, 4.5);
+        if (!p.dead && p.invuln <= 0 && Math.hypot(p.x - z.x, p.y - z.y) < BURROW_R + p.r) hurtPlayer(Math.round(16 * dmgScaleAt(elapsed) * (z.mut ? 1.4 : 1)));
+        burst(z.x, z.y, '#6b5a40', 22, 260, 4);
+        rings.push({ x: z.x, y: z.y, r: 10, maxR: BURROW_R * 1.3, life: 0.3, max: 0.3, color: '#d0a860' });
+        addShake(0.15);
+      }
+      return;
+    }
+    z.fuse -= dt;                                        // oppe: går mod dig – og graver sig ned igen efter et stykke tid
+    z.x += ux * sp * dt; z.y += uy * sp * dt;
+    if (z.fuse <= 0 && d > 140) { z.st = 0; z.under = true; burst(z.x, z.y, '#6b5a40', 12, 180, 3); }
+  } else {                                               // skjold-zombie og splitter går bare lige mod dig
+    z.x += ux * sp * dt; z.y += uy * sp * dt;
   }
 }
+const SCREAM_R = 340, BURROW_R = 55;
 
 // den oppustede sprænger: syre der skader dig OG de andre zombier – og en sø af syre bagefter
 function bloaterPop(z) {
@@ -2225,6 +2293,33 @@ function drawMutantBits(z, col) {
     ctx.fillStyle = z.flash > 0 ? '#fff' : '#4b5532';               // hjelm
     ctx.beginPath(); ctx.arc(-r * 0.12, 0, r * 0.82, Math.PI * 0.55, Math.PI * 1.45); ctx.fill();
     ctx.fillRect(-r * 0.2, -r * 0.8, r * 0.3, r * 1.6);
+  } else if (z.kind === 'riot') {
+    ctx.fillStyle = z.flash > 0 ? '#fff' : '#26302c';               // hjelm
+    ctx.beginPath(); ctx.arc(-r * 0.1, 0, r * 0.7, Math.PI * 0.5, Math.PI * 1.5); ctx.fill();
+    if (z.shield > 0) {                                             // skjoldet foran – revner når det er ved at gå i stykker
+      const k = clamp(z.shield / (z.maxHp * 1.5), 0, 1);
+      ctx.fillStyle = z.flash > 0 ? '#fff' : '#a9b6bd';
+      ctx.fillRect(r * 0.75, -r * 1.1, r * 0.34, r * 2.2);
+      ctx.fillStyle = 'rgba(40,70,90,0.75)'; ctx.fillRect(r * 0.8, -r * 0.45, r * 0.22, r * 0.4);
+      if (k < 0.6) { ctx.strokeStyle = 'rgba(30,30,30,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath();
+        ctx.moveTo(r * 0.8, -r * 0.9); ctx.lineTo(r * 1.0, -r * 0.3); ctx.lineTo(r * 0.85, r * 0.3);
+        if (k < 0.3) { ctx.moveTo(r * 1.05, r * 0.2); ctx.lineTo(r * 0.8, r * 0.95); } ctx.stroke(); }
+    }
+  } else if (z.kind === 'screamer') {
+    const o = r * (z.st > 0 ? 0.5 : 0.24);                          // munden spærres op før den skriger
+    ctx.fillStyle = '#2a0008'; ctx.beginPath(); ctx.ellipse(r * 0.55, 0, o * 0.8, o, 0, 0, Math.PI * 2); ctx.fill();
+    if (z.st > 0) { ctx.strokeStyle = 'rgba(255,120,176,0.8)'; ctx.lineWidth = 2;
+      for (let i = 1; i <= 2; i++) { ctx.beginPath(); ctx.arc(r * 0.6, 0, r * (0.6 + i * 0.35), -0.6, 0.6); ctx.stroke(); } }
+  } else if (z.kind === 'burrower') {
+    ctx.fillStyle = z.flash > 0 ? '#fff' : '#d8c8a0';                // grave-kløer
+    for (const sy of [-1, 1]) { ctx.beginPath(); ctx.moveTo(r * 0.7, sy * r * 0.5); ctx.lineTo(r * 1.35, sy * r * 0.7); ctx.lineTo(r * 0.8, sy * r * 0.8); ctx.fill(); }
+  } else if (z.kind === 'splitter') {
+    ctx.strokeStyle = 'rgba(60,0,40,0.65)'; ctx.lineWidth = 2;      // sømme hvor den deler sig
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.5; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,160,220,0.5)';
+    for (let i = 0; i < 3; i++) { const a = i * 2.09 + 1.55; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, r * 0.15, 0, Math.PI * 2); ctx.fill(); }
   } else if (z.kind === 'leaper') {
     ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;        // rygpigge
     ctx.beginPath();
@@ -2486,6 +2581,7 @@ const zgrid = new Map();
 function buildZombieGrid() {
   for (const arr of zgrid.values()) arr.length = 0;
   for (const z of zombies) {
+    if (z.under) continue;                              // en graver under jorden kan ikke rammes
     const k = cellKey(Math.floor(z.x / ZCELL), Math.floor(z.y / ZCELL));
     let arr = zgrid.get(k);
     if (!arr) zgrid.set(k, arr = []);
@@ -2506,7 +2602,7 @@ function eachZombieNear(x, y, r, fn) {
 function nearestZombie(x, y, maxD, exclude) {
   let best = null, bd = maxD * maxD;
   for (const z of zombies) {
-    if (z.hp <= 0 || (exclude && exclude.has(z))) continue;
+    if (z.hp <= 0 || z.under || (exclude && exclude.has(z))) continue;
     const d = (z.x - x) ** 2 + (z.y - y) ** 2;
     if (d < bd) { bd = d; best = z; }
   }
@@ -2563,7 +2659,7 @@ function resetGame() {
   p.bulletSpeed *= T.shot.speed;
   zombies = []; bullets = []; particles = []; shells = []; orbs = []; texts = []; rings = [];
   bolts = []; flashes = []; mines = []; crates = []; ghosts = []; fallen = []; slime = []; gibs = []; autoTarget = null;
-  acid = []; artillery = []; seen = new Set(); nextVehicle = VEHICLE_FROM;
+  acid = []; artillery = []; bossFx = []; seen = new Set(); nextVehicle = VEHICLE_FROM;
   meteors = []; holes = []; flames = []; lasers = []; timeStop = 0;
   boss = null; nextBoss = BOSS_FIRST; bossCount = 0; bossWarned = false; bossKills = 0;
   elapsed = 0; kills = 0; carsBlown = 0; spawnTimer = 1; chestTimer = 20; choiceQueue = []; zid = 0;
@@ -2814,7 +2910,7 @@ function showHowTo() {
        🏃 Don't stand still! The zombies get tougher the higher your level, and spit always hits a tank that stands still<br>
        🚗 After 2 min zombie cars arrive, after 4 min pickups with machine guns – and after 6 min zombie tanks: get away from the red crosshairs<br>
        🔫 Zombie soldiers and pickups aim with a red laser – when it blinks, they shoot. Step aside!<br>
-       👑 After 2:30 a boss arrives: jump away from the red stripe, and dash through the slime balls<br>
+       👑 After 2:30 a boss arrives – all 5 bosses have their own attacks. Watch the warnings on the ground, and dash through danger<br>
        🚜 Pick a tank and skin in the garage – your tank evolves at level 10, 20, 35, 50, 65, 80 and 100<br>
        🎁 Every tank gets its own bonuses at Master, Mythic and Divine<br>
        🔓 Unlock skins: defeat a boss (Gold) or survive 10 minutes (Rainbow)<br>
@@ -2889,7 +2985,11 @@ function spawnZombie(pos, kind = pickZombieType(elapsed), forceMut = false) {
     cd: rand(1, 2.5), st: 0, fuse: 0, air: 0, side: Math.random() < 0.5 ? -1 : 1,
     gunA: 0, aim: 0, lock: 0, shots: 0, shotT: 0, recoil: 0, mx: x, my: y,   // til zombier med gevær
   });
-  if (kind === 'leaper') zombies[zombies.length - 1].cd = rand(0.3, 1);
+  const nz = zombies[zombies.length - 1];
+  if (kind === 'leaper') nz.cd = rand(0.3, 1);
+  if (kind === 'riot') nz.shield = hp * 1.5;                       // skjoldet kan tage 1,5× zombiens liv
+  if (kind === 'burrower') { nz.under = true; nz.st = 0; }
+  if (kind === 'screamer') nz.cd = rand(1.5, 3);
   if (SPECIAL.has(kind)) announce(kind);
   if (mut) announce('mutant');
 }
@@ -2925,7 +3025,7 @@ function spawnBoss() {
     phase: 'walk', pt: 2.5, atk: 0, cx: 1, cy: 0, waves: 0, hitPlayer: false, enraged: false,
   };
   zombies.push(boss);
-  showBanner(`👑 ${boss.name.toUpperCase()}`, 'Defeat the boss and get a supply chest!', boss.look.glow, 3);
+  showBanner(`👑 ${boss.name.toUpperCase()}`, boss.look.hint, boss.look.glow, 3.5);
   SFX.roar();
   addShake(0.6);
 }
@@ -2940,7 +3040,99 @@ function hurtPlayer(dmg) {
 
 // bossens hjerne: en lille tilstandsmaskine. pt = tid tilbage i den nuværende tilstand
 const CHARGE_SPEED = 720, CHARGE_TIME = 0.55, WINDUP = 0.9;
-const BOSS_ATTACKS = ['charge', 'spit', 'charge', 'summon'];
+const LEAP_AIR = 0.85, LEAP_R = 140, BREATH_LEN = 330, BREATH_W = 0.36, LASER_LEN = 950;
+const turnToward = (a, to, step) => a + clamp(angDiff(to, a), -step, step);
+function bossRest(z) { z.phase = 'walk'; z.pt = rand(1.8, 2.6); }
+// starter et af bossens angreb. Alle angreb har et varsel, før de gør skade
+function startAttack(z, atk) {
+  z.phase = atk;
+  if (atk === 'charge' || atk === 'charge3') { z.phase = 'windup'; z.pt = WINDUP; z.chain = atk === 'charge3' ? 2 : 0; }
+  else if (atk === 'spit') { z.pt = 0.5; z.waves = z.enraged ? 3 : 2; }
+  else if (atk === 'summon') { z.pt = 0.7; SFX.roar(); rings.push({ x: z.x, y: z.y, r: z.r, maxR: 260, life: 0.7, max: 0.7, color: z.look.glow }); }
+  else if (atk === 'graves') {                          // 👑 grave åbner sig omkring dig – én lige under dig
+    z.pt = 0.6; SFX.roar();
+    for (let i = 0; i < 5; i++) {
+      const a = rand(0, Math.PI * 2), dd = i === 0 ? 0 : rand(90, 230);
+      bossFx.push({ kind: 'grave', x: clamp(p.x + Math.cos(a) * dd, 40, WORLD - 40), y: clamp(p.y + Math.sin(a) * dd, 40, WORLD - 40),
+                    r: 55, t: -i * 0.06, T: 1.1, dmg: Math.round(16 + z.n * 4), color: z.look.glow });
+    }
+  } else if (atk === 'slimerain') {                     // 🟢 slimklatter kastes højt op og lander omkring dig
+    z.pt = 0.6; z.squash = 1; SFX.spit();
+    for (let i = 0, n = z.enraged ? 10 : 7; i < n; i++) {
+      const a = rand(0, Math.PI * 2), dd = i === 0 ? 0 : rand(70, 260);
+      bossFx.push({ kind: 'glob', x0: z.x, y0: z.y, x: clamp(p.x + Math.cos(a) * dd, 40, WORLD - 40), y: clamp(p.y + Math.sin(a) * dd, 40, WORLD - 40),
+                    r: 48, t: 0, T: 0.9 + i * 0.04, dmg: Math.round(12 + z.n * 3) });
+    }
+  } else if (atk === 'leap') { z.phase = 'crouch'; z.pt = 0.45; z.tx = p.x; z.ty = p.y; }
+  else if (atk === 'breath') { z.phase = 'aimbreath'; z.pt = 0.8; z.ba = Math.atan2(p.y - z.y, p.x - z.x); SFX.roar(); }
+  else if (atk === 'firering') { z.pt = 0.6; z.rings = z.enraged ? 2 : 1; SFX.roar(); }
+  else if (atk === 'barrage') {                         // 💥 granatregn – sigtekryds viser hvor de lander
+    z.pt = 0.6;
+    for (let i = 0, n = z.enraged ? 11 : 8; i < n; i++) {
+      const a = rand(0, Math.PI * 2), dd = i === 0 ? 0 : rand(80, 300);
+      artillery.push({ x0: z.x, y0: z.y, tx: clamp(p.x + Math.cos(a) * dd, 40, WORLD - 40), ty: clamp(p.y + Math.sin(a) * dd, 40, WORLD - 40), t: 0, T: 1 + i * 0.08, R: 80 });
+    }
+    SFX.cannon();
+  } else if (atk === 'laser') {
+    z.phase = 'aimlaser'; z.pt = 1; z.ldir = Math.random() < 0.5 ? -1 : 1;
+    z.la = Math.atan2(p.y - z.y, p.x - z.x) - z.ldir * 0.7;   // starter ved siden af dig og fejer hen over dig
+    SFX.charge();
+  }
+}
+function laserHits(z) {
+  const c = Math.cos(z.la), s = Math.sin(z.la), rx = p.x - z.x, ry = p.y - z.y, along = rx * c + ry * s;
+  return along > 0 && along < LASER_LEN && Math.abs(-rx * s + ry * c) < p.r + 9;
+}
+// 🦴 landing: chokbølge der vælter dig og smadrer træer
+function leapLand(z) {
+  if (!p.dead && p.invuln <= 0 && Math.hypot(p.x - z.x, p.y - z.y) < LEAP_R + p.r) {
+    hurtPlayer(Math.round(26 + z.n * 5));
+    const a = Math.atan2(p.y - z.y, p.x - z.x);
+    p.x += Math.cos(a) * 60; p.y += Math.sin(a) * 60;
+  }
+  for (const o of obstaclesInRadius(z.x, z.y, LEAP_R * 0.6)) breakObstacle(o, o.x - z.x, o.y - z.y);
+  eachZombieNear(z.x, z.y, LEAP_R, q => {
+    if (q === z || q.boss || q.vehicle || q.hp <= 0) return;
+    const dx = q.x - z.x, dy = q.y - z.y, dd = Math.hypot(dx, dy) || 1;
+    if (dd < LEAP_R) { q.x += dx / dd * 50; q.y += dy / dd * 50; }
+  });
+  rings.push({ x: z.x, y: z.y, r: z.r, maxR: LEAP_R * 1.2, life: 0.4, max: 0.4, color: z.look.glow });
+  rings.push({ x: z.x, y: z.y, r: 10, maxR: LEAP_R * 0.8, life: 0.3, max: 0.3, color: '#fff' });
+  burst(z.x, z.y, '#6b5a40', 30, 320, 5);
+  addShake(0.8); SFX.boom();
+}
+// grave, slimklatter og ildringe
+function updateBossFx(dt) {
+  for (const f of bossFx) {
+    f.t += dt;
+    if (f.kind === 'ring') {
+      f.R += f.v * dt;
+      const dd = Math.hypot(p.x - f.x, p.y - f.y);
+      if (!f.hitP && !p.dead && p.invuln <= 0 && Math.abs(dd - f.R) < p.r + 12 &&
+          Math.abs(angDiff(Math.atan2(p.y - f.y, p.x - f.x), f.gapA)) > f.gap) {
+        f.hitP = true; hurtPlayer(f.dmg); burst(p.x, p.y, '#ff8a3a', 14, 220, 3);
+      }
+      if (f.R > f.maxR) f.done = true;
+      continue;
+    }
+    if (f.t < f.T) continue;
+    f.done = true;
+    const inside = !p.dead && p.invuln <= 0 && Math.hypot(p.x - f.x, p.y - f.y) < f.r + p.r * 0.5;
+    if (inside) hurtPlayer(f.dmg);
+    if (f.kind === 'grave') {                           // de døde kravler op
+      if (zombies.length < maxZombies() + 80) spawnZombie({ x: f.x, y: f.y }, Math.random() < 0.4 ? 'fast' : 'normal');
+      burst(f.x, f.y, '#5a4a3a', 16, 220, 4); burst(f.x, f.y, f.color, 8, 160, 3);
+      rings.push({ x: f.x, y: f.y, r: 10, maxR: f.r * 1.3, life: 0.3, max: 0.3, color: f.color });
+      SFX.crumble();
+    } else {                                            // slimklatten lander → syrepøl
+      acid.push({ x: f.x, y: f.y, r: f.r, t: 4, max: 4 });
+      burst(f.x, f.y, '#9dff6a', 14, 220, 4);
+      splat(f.x, f.y, f.r * 0.4, '#5a9a2a', 0.4);
+      SFX.slime();
+    }
+  }
+  bossFx = bossFx.filter(f => !f.done);
+}
 function updateBoss(z, dt, ux, uy, d) {
   if (!z.enraged && z.hp < z.maxHp * 0.5) {
     z.enraged = true;
@@ -2953,12 +3145,51 @@ function updateBoss(z, dt, ux, uy, d) {
     z.x += ux * sp * dt; z.y += uy * sp * dt;
     z.walk += dt * sp * 0.08;
     collideObstacles(z, z.r);
+    if (z.look.trail && (z.trailT = (z.trailT || 0) - dt) <= 0) {   // slimkæmpen efterlader et spor af syre
+      z.trailT = 0.5;
+      acid.push({ x: z.x, y: z.y, r: 30, t: 2.5, max: 2.5 });
+    }
     if (z.pt > 0) return;
-    // langt væk → storm altid frem. Ellers skiftes der mellem angrebene
-    const atk = d > 650 ? 'charge' : BOSS_ATTACKS[z.atk++ % BOSS_ATTACKS.length];
-    if (atk === 'charge') { z.phase = 'windup'; z.pt = WINDUP; }
-    else if (atk === 'spit') { z.phase = 'spit'; z.pt = 0.5; z.waves = z.enraged ? 3 : 2; }
-    else { z.phase = 'summon'; z.pt = 0.7; SFX.roar(); rings.push({ x: z.x, y: z.y, r: z.r, maxR: 260, life: 0.7, max: 0.7, color: z.look.glow }); }
+    // langt væk → storm altid frem. Ellers kører bossen sin egen liste af angreb
+    startAttack(z, d > 650 ? 'charge' : z.look.atks[z.atk++ % z.look.atks.length]);
+  } else if (z.phase === 'graves' || z.phase === 'slimerain' || z.phase === 'barrage') {
+    if (z.pt <= 0) bossRest(z);                         // står stille mens angrebet folder sig ud
+  } else if (z.phase === 'crouch') {                    // 🦴 sætter sig på hug – sigter efter dig
+    z.tx = clamp(p.x, 60, WORLD - 60); z.ty = clamp(p.y, 60, WORLD - 60);
+    z.squash = 0.8;
+    if (z.pt <= 0) { z.phase = 'air'; z.pt = LEAP_AIR; z.jx = z.x; z.jy = z.y; SFX.leap(); }
+  } else if (z.phase === 'air') {                       // i luften – skyggen viser hvor den lander
+    const k = clamp(1 - z.pt / LEAP_AIR, 0, 1);
+    z.x = z.jx + (z.tx - z.jx) * k; z.y = z.jy + (z.ty - z.jy) * k;
+    z.jump = Math.sin(k * Math.PI);
+    if (z.pt <= 0) { z.x = z.tx; z.y = z.ty; z.jump = 0; leapLand(z); z.phase = 'walk'; z.pt = rand(1.4, 2); }
+  } else if (z.phase === 'aimbreath') {                 // 🔥 sigter med ilden
+    z.ba = turnToward(z.ba, Math.atan2(p.y - z.y, p.x - z.x), 3 * dt);
+    if (z.pt <= 0) { z.phase = 'breath'; z.pt = 1.4; SFX.flame(); }
+  } else if (z.phase === 'breath') {                    // ildpust: følger dig – men langsomt, så du kan løbe om bag den
+    z.ba = turnToward(z.ba, Math.atan2(p.y - z.y, p.x - z.x), (z.enraged ? 1.2 : 0.9) * dt);
+    if (!p.dead && p.invuln <= 0 && d < BREATH_LEN + p.r && Math.abs(angDiff(Math.atan2(p.y - z.y, p.x - z.x), z.ba)) < BREATH_W) {
+      p.hp -= (30 + z.n * 5) * dt; hurtFlash = 0.15; SFX.hurt();
+    }
+    if (Math.random() < 0.8) {
+      const c = Math.cos(z.ba), s2 = Math.sin(z.ba);
+      burst(z.x + c * z.r, z.y + s2 * z.r, Math.random() < 0.5 ? '#ff8a3a' : '#ffd24a', 2, 120, 5, c * 420, s2 * 420);
+    }
+    if (z.pt <= 0) bossRest(z);
+  } else if (z.phase === 'firering') {                  // ring af ild med ét hul i
+    if (z.pt > 0) return;
+    bossFx.push({ kind: 'ring', x: z.x, y: z.y, R: z.r, v: 300, maxR: 820, gapA: rand(0, Math.PI * 2), gap: 0.4, dmg: Math.round(22 + z.n * 4), t: 0 });
+    SFX.boom(); addShake(0.3);
+    if (--z.rings > 0) z.pt = 0.8; else bossRest(z);
+  } else if (z.phase === 'aimlaser') {                  // ☢️ laseren varmer op
+    if (z.pt <= 0) { z.phase = 'laser'; z.pt = 2; z.lhit = false; SFX.laser(); }
+  } else if (z.phase === 'laser') {                     // fejer hen over dig – dash igennem den
+    z.la += z.ldir * (z.enraged ? 1.1 : 0.8) * dt;
+    if (!z.lhit && !p.dead && p.invuln <= 0 && laserHits(z)) {
+      z.lhit = true; hurtPlayer(Math.round(30 + z.n * 6));
+      burst(p.x, p.y, '#ff3b5c', 14, 240, 3);
+    }
+    if (z.pt <= 0) bossRest(z);
   } else if (z.phase === 'windup') {
     if (z.pt > 0.35) { z.cx = ux; z.cy = uy; }        // sigter – låser retningen lige før den løber
     if (z.pt <= 0) { z.phase = 'charge'; z.pt = CHARGE_TIME; z.hitPlayer = false; SFX.charge(); addShake(0.3); }
@@ -2973,7 +3204,10 @@ function updateBoss(z, dt, ux, uy, d) {
       p.x += z.cx * 70; p.y += z.cy * 70;           // spilleren bliver væltet til side
       addShake(0.6);
     }
-    if (z.pt <= 0) { z.phase = 'walk'; z.pt = rand(1.8, 2.6); }
+    if (z.pt <= 0) {
+      if (z.chain > 0) { z.chain--; z.phase = 'windup'; z.pt = 0.5; }   // 🦴 storm igen (tre i træk)
+      else bossRest(z);
+    }
   } else if (z.phase === 'spit') {
     if (z.pt > 0) return;
     const count = Math.min(26, 14 + z.n * 2), off = (z.waves % 2) * Math.PI / count;
@@ -3085,6 +3319,12 @@ function damageZombie(z, dmg, dx, dy, kb = 1) {
   if (z.hp <= 0) return;
   const crit = Math.random() < p.crit;
   if (crit) { dmg *= 2.5; addShake(0.03); }
+  if (z.shield > 0 && dx * Math.cos(z.angle) + dy * Math.sin(z.angle) < -0.5) {   // skjoldet tager skud forfra
+    z.shield -= dmg * 0.7; dmg *= 0.3;
+    const sx = z.x + Math.cos(z.angle) * z.r, sy = z.y + Math.sin(z.angle) * z.r;
+    if (Math.random() < 0.35) burst(sx, sy, '#dfe8ee', 3, 160, 2);
+    if (z.shield <= 0) { burst(sx, sy, '#cfd8dc', 18, 260, 3); SFX.metal(); }
+  }
   z.hp -= dmg;
   z.lastHit = dmg;
   z.flash = 0.06;
@@ -3142,6 +3382,10 @@ function killZombie(z, dx, dy) {
   if (big) { tryHitStop(0.06); rings.push({ x: z.x, y: z.y, r: z.r, maxR: 90, life: 0.3, max: 0.3, color: '#9bc53d' }); }
   SFX.kill();
   if (z.kind === 'bloater') bloaterPop(z);
+  if (z.kind === 'splitter') for (let i = 0; i < 3; i++) {       // deler sig i 3 små
+    const a = i * 2.09 + rand(-0.3, 0.3);
+    spawnZombie({ x: clamp(z.x + Math.cos(a) * 16, 20, WORLD - 20), y: clamp(z.y + Math.sin(a) * 16, 20, WORLD - 20) }, 'mini', z.mut);
+  }
   if (z.boss) bossDefeated(z);
 }
 
@@ -3533,11 +3777,12 @@ function update(dt) {
     if (z.boss) updateBoss(z, dt, dx / d, dy / d, d);
     else if (z.vehicle) updateVehicle(z, dt, dx / d, dy / d, d);
     else {
-      const sp = z.speed * (z.slow > 0 ? frostMul : 1);
+      const sp = z.speed * (z.slow > 0 ? frostMul : 1) * (z.rage > 0 ? 1.6 : 1);   // 📢 skreget gør dem rasende
+      if (z.rage > 0) z.rage -= dt;
       if (SPECIAL.has(z.kind)) updateMutant(z, dt, dx / d, dy / d, d, sp);
       else { z.x += dx / d * sp * dt; z.y += dy / d * sp * dt; }
       z.walk += dt * sp * 0.15;
-      const hit = z.air > 0 ? null : collideObstacles(z, z.r);   // en springer i luften flyver hen over alt
+      const hit = z.air > 0 || z.under ? null : collideObstacles(z, z.r);   // en springer i luften flyver hen over alt
       if (hit && hit.len) {   // en bil i vejen: glid langs den mod den ende der er nærmest (og tættest på spilleren)
         const s = (z.x - hit.x) * hit.ca + (z.y - hit.y) * hit.sa + ((p.x - hit.x) * hit.ca + (p.y - hit.y) * hit.sa) * 0.5 >= 0 ? 1 : -1;
         z.x += hit.ca * s * sp * dt * 0.9; z.y += hit.sa * s * sp * dt * 0.9;
@@ -3547,7 +3792,7 @@ function update(dt) {
     z.squash = Math.max(0, z.squash - dt * 7);
     z.x = clamp(z.x, z.r, WORLD - z.r);
     z.y = clamp(z.y, z.r, WORLD - z.r);
-    if (z.dmg && d < p.r + z.r && p.invuln <= 0) {
+    if (z.dmg && !z.under && !(z.jump > 0) && d < p.r + z.r && p.invuln <= 0) {
       p.hp -= z.dmg * dt;
       hurtFlash = 0.15;
       addShake(dt * 1.2);
@@ -3653,6 +3898,7 @@ function update(dt) {
   crates = crates.filter(c => !c.dead);
 
   updateSlime(dt);
+  updateBossFx(dt);
   updateFx(dt);
 
   if (Admin.god) p.hp = p.maxHp;                        // admin: god mode – syre og bid gør heller ikke noget
@@ -4061,12 +4307,20 @@ function drawWorld() {
   }
   ctx.globalAlpha = 1;
 
+  drawBossGround();
   // zombier
   const FL = look('frost');
   for (const z of zombies) {
     if (z.boss || !inView(z.x, z.y, z.r * 2 + (z.len || 0))) continue;   // bossen tegnes for sig selv (ovenpå)
     if (z.vehicle) { drawVehicle(z); continue; }
+    if (z.under) { drawMound(z); continue; }           // 🕳️ graver under jorden: kun en jordbunke
     const col = z.flash > 0 ? '#fff' : z.color;
+    if (z.rage > 0) {                                   // 📢 rasende: rød glød
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,50,50,0.28)';
+      ctx.beginPath(); ctx.arc(z.x, z.y, z.r * 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
     if (z.mut) {                                    // mutant: lilla glød
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = 'rgba(160,70,255,0.2)';
@@ -4125,6 +4379,7 @@ function drawWorld() {
     ctx.restore();
     if (z.hp < z.maxHp) bar(z.x - z.r, z.y - z.r - 9, z.r * 2, 3, z.hp / z.maxHp, '#e33', 'rgba(0,0,0,.5)');
   }
+  drawBossAir();
   if (boss) drawBoss(boss);
   drawGunLasers();
   drawArtillery();
@@ -4628,6 +4883,94 @@ function drawPlayer() {
   });
 }
 
+// 🕳️ graveren under jorden: en jordbunke der bevæger sig – og en ring når den er ved at bryde op
+function drawMound(z) {
+  const t = performance.now() / 1000, sh = z.st === 1 ? Math.sin(t * 60) * 2 : 0;
+  if (z.st === 1) {
+    ctx.fillStyle = 'rgba(255,150,50,0.14)'; ctx.beginPath(); ctx.arc(z.x, z.y, BURROW_R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255,170,60,${0.5 + 0.4 * Math.sin(t * 20)})`; ctx.lineWidth = 3; ctx.stroke();
+  }
+  ctx.fillStyle = '#4e4030'; ctx.beginPath(); ctx.ellipse(z.x + sh, z.y, z.r * 1.15, z.r * 0.8, z.angle, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7a6444';
+  for (let i = 0; i < 4; i++) { const a = i * 1.6 + z.id; ctx.beginPath(); ctx.arc(z.x + sh + Math.cos(a) * z.r * 0.6, z.y + Math.sin(a) * z.r * 0.45, z.r * 0.25, 0, Math.PI * 2); ctx.fill(); }
+}
+// varsler på jorden: grave der åbner sig, skygger af slim der falder, skyggen af bossen i luften
+function drawBossGround() {
+  for (const f of bossFx) {
+    if (f.kind === 'ring' || !inView(f.x, f.y, f.r + 20)) continue;
+    const k = clamp(f.t / f.T, 0, 1);
+    if (f.kind === 'grave') {
+      ctx.fillStyle = `rgba(40,20,60,${0.25 + k * 0.4})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(195,140,255,0.3)'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * k, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = f.color; ctx.globalAlpha = 0.5 + 0.5 * k; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2; ctx.beginPath();                          // revner i jorden
+      for (let i = 0; i < 5; i++) { const a = i * 1.26 + f.x; ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(a) * f.r * k, f.y + Math.sin(a) * f.r * k); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = `rgba(20,50,10,${0.2 + k * 0.45})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.35 + 0.65 * k), 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(157,255,106,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  const z = boss;
+  if (z && (z.phase === 'crouch' || z.phase === 'air')) {
+    const k = z.phase === 'air' ? clamp(1 - z.pt / LEAP_AIR, 0, 1) : 0;
+    ctx.fillStyle = `rgba(0,0,0,${0.2 + k * 0.4})`; ctx.beginPath(); ctx.arc(z.tx, z.ty, LEAP_R * (0.4 + 0.6 * k), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255,60,60,${0.5 + 0.5 * k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(z.tx, z.ty, LEAP_R, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+// i luften: slimklatterne, ildringene, ildpust og laser
+function drawBossAir() {
+  const now = performance.now() / 1000;
+  ctx.lineCap = 'round';
+  for (const f of bossFx) {
+    if (f.kind === 'glob') {
+      const k = clamp(f.t / f.T, 0, 1), x = f.x0 + (f.x - f.x0) * k, y = f.y0 + (f.y - f.y0) * k - Math.sin(k * Math.PI) * 240;
+      if (!inView(x, y, 30)) continue;
+      ctx.fillStyle = '#6ad03a'; ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c8ff9a'; ctx.beginPath(); ctx.arc(x - 4, y - 4, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (f.kind === 'ring') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,110,30,0.75)'; ctx.lineWidth = 24;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.R, f.gapA + f.gap, f.gapA + Math.PI * 2 - f.gap); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,230,120,0.9)'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.R, f.gapA + f.gap, f.gapA + Math.PI * 2 - f.gap); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  const z = boss;
+  if (!z) return;
+  if (z.phase === 'aimbreath' || z.phase === 'breath') {          // 🔥 kegle: svag mens den sigter, brændende når den puster
+    const on = z.phase === 'breath';
+    ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(z.ba);
+    if (on) {
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, z.r * 0.5, 0, 0, BREATH_LEN);
+      g.addColorStop(0, 'rgba(255,230,120,0.75)'); g.addColorStop(0.5, 'rgba(255,120,30,0.5)'); g.addColorStop(1, 'rgba(200,40,10,0)');
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = `rgba(255,90,30,${0.1 + 0.08 * Math.sin(now * 20)})`;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, BREATH_LEN, -BREATH_W, BREATH_W); ctx.closePath(); ctx.fill();
+    if (!on) { ctx.strokeStyle = 'rgba(255,90,40,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.restore(); ctx.globalCompositeOperation = 'source-over';
+  }
+  if (z.phase === 'aimlaser' || z.phase === 'laser') {            // ☢️ laser: varslet viser hvor den fejer hen
+    const c = Math.cos(z.la), s = Math.sin(z.la), ex = z.x + c * LASER_LEN, ey = z.y + s * LASER_LEN;
+    if (z.phase === 'aimlaser') {
+      ctx.fillStyle = 'rgba(255,40,80,0.08)';
+      ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.arc(z.x, z.y, LASER_LEN, z.la + Math.min(0, z.ldir * 1.6), z.la + Math.max(0, z.ldir * 1.6)); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = `rgba(255,60,90,${0.4 + 0.4 * Math.sin(now * 30)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.lineTo(ex, ey); ctx.stroke();
+    } else {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,40,80,0.55)'; ctx.lineWidth = 22;
+      ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,240,245,0.95)'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+}
+
 function drawBoss(z) {
   const L = z.look, t = performance.now() / 1000, r = z.r;
   const aim = z.phase === 'windup' || z.phase === 'charge';
@@ -4650,7 +4993,7 @@ function drawBoss(z) {
   const sh = z.phase === 'windup' ? 3 : 0;
   const x = z.x + rand(-sh, sh), y = z.y + rand(-sh, sh);
   // aura: pulserer når den lader et angreb op eller er rasende
-  const casting = z.phase === 'spit' || z.phase === 'summon';
+  const casting = z.phase !== 'walk' && z.phase !== 'windup' && z.phase !== 'charge';
   if (z.enraged || casting) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.22 + 0.14 * Math.sin(t * 12);
@@ -4661,8 +5004,9 @@ function drawBoss(z) {
   }
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(aim ? Math.atan2(z.cy, z.cx) : z.angle);
-  ctx.scale(1 - z.squash * 0.1, 1 + z.squash * 0.1);
+  ctx.rotate(aim ? Math.atan2(z.cy, z.cx) : z.phase.includes('breath') ? z.ba : z.phase.includes('laser') ? z.la : z.angle);
+  const js = 1 + (z.jump || 0) * 0.45;                // 🦴 i luften: ser større ud (tættere på kameraet)
+  ctx.scale((1 - z.squash * 0.1) * js, (1 + z.squash * 0.1) * js);
   const sway = Math.sin(z.walk) * r * 0.2;
   // arme + næver
   ctx.strokeStyle = z.color;

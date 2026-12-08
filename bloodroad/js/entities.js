@@ -6,13 +6,18 @@ const ZT = {
   runner:  { hp: 22,  r: 12, speed: 150, dmg: 1,  skins: ['#8a9466', '#9aa070'], shirts: ['#7a2e2e', '#2e4a6a', '#555'], latch: true },
   bloater: { hp: 40,  r: 19, speed: 16,  dmg: 0,  skins: ['#8f9a5a', '#9aa060'], shirts: ['#6b6352'], bloat: true },
   tank:    { hp: 260, r: 25, speed: 30,  dmg: 16, skins: ['#8a7a6c', '#7d7064'], shirts: ['#3a2a2a'], tank: true },
+  kamikaze: { hp: 18, r: 12, speed: 135, dmg: 0, skins: ['#8a9466', '#7d8a5c'], shirts: ['#6a4a2a'], boom: true },   // 🧨 dynamit – sprænger
+  riot:     { hp: 90, r: 16, speed: 28,  dmg: 7, skins: ['#7d8a5c', '#8a9466'], shirts: ['#2a3238'], riot: true },   // 🛡️ skjold – kræver fart
+  spitter:  { hp: 35, r: 13, speed: 0,   dmg: 0, skins: ['#8a9a4a'], shirts: ['#4a5a3a'], spit: true },               // 🤮 står på fortovet og spytter
 };
 let zombies = [], obstacles = [], pickups = [], bullets = [];
 
 function spawnZombie(type, x, y) {
   const T = ZT[type], tough = T.tank ? 1 + Math.min(2, meters / 4000) : 1;
   const e = { type, T, x, y, hp: T.hp * tough, max: T.hp * tough, ang: Math.PI / 2, walk: rand(0, 6.3), flash: 0, cd: 0,
-    latched: false, lx: 0, ly: 0, skin: pick(T.skins), shirt: pick(T.shirts), speed: T.speed * rand(0.8, 1.2), dead: false };
+    latched: false, lx: 0, ly: 0, skin: pick(T.skins), shirt: pick(T.shirts), speed: T.speed * rand(0.8, 1.2), dead: false,
+    shield: T.riot ? T.hp * 1.5 : 0, fuse: 3, lit: false, st: 0 };
+  if (T.spit) e.cd = rand(0.5, 1.5);
   zombies.push(e);
   return e;
 }
@@ -32,7 +37,12 @@ function updateZombies(dt) {
     if (e.flash > 0) e.flash -= dt;
     if (e.cd > 0) e.cd -= dt;
     if (e.latched) { updateLatched(e, dt); continue; }
+    if (e.T.spit) { updateSpitter(e, dt); hitCar(e); continue; }
     const dx = car.x - e.x, dy = car.y - e.y, d = Math.hypot(dx, dy);
+    if (e.T.boom && (e.lit || (d < 520 && !car.dead))) {               // 🧨 lunten tændes når den ser bilen
+      e.lit = true;
+      if ((e.fuse -= dt) <= 0) { killZombie(e, 'boom'); continue; }
+    }
     if (d < (e.T.latch ? 520 : 420) && !car.dead) {               // de går mod bilen, når den er tæt på
       e.ang = Math.atan2(dy, dx);
       e.x += Math.cos(e.ang) * e.speed * dt; e.y += Math.sin(e.ang) * e.speed * dt;
@@ -49,8 +59,9 @@ function hitCar(e) {
   const [lx, ly] = carLocal(e.x, e.y), r = e.T.r;
   if (Math.abs(lx) > CAR_HW + r || Math.abs(ly) > CAR_HH + r) return;
   const front = ly < -CAR_HH + 12;
-  if (e.T.tank) {
-    if (car.v > tankKillV() || car.boost) {                        // fart nok: tanken bliver mast
+  if (e.T.boom) { killZombie(e, 'boom'); return; }                 // 🧨 kamikaze: sprænger ved berøring
+  if (e.T.tank || e.T.riot) {
+    if (car.v > (e.T.riot ? riotKillV() : tankKillV()) || car.boost) {                        // fart nok: tanken bliver mast
       killZombie(e, 'car'); damageCar(8 * plowMul()); car.v *= 0.7; shake(10); sfx('crunch');
       return;
     }
@@ -117,9 +128,16 @@ function killZombie(e, how) {
   } else addFx('dust', e.x, e.y, 16 * big, 0.5);
   if (fast) { car.bloodyT = 1.5; car.blood = Math.min(1, car.blood + 0.035); }
   if (e.T.bloat) explode(e.x, e.y, 120, 1);
+  if (e.T.boom) explode(e.x, e.y, 130, 1.1);
   sfx(how === 'shot' ? 'pop' : 'splat');
 }
 function hitZombie(e, dmg, b) {
+  const bl = Math.hypot(b.vx, b.vy) || 1;
+  if (e.shield > 0 && (b.vx * Math.cos(e.ang) + b.vy * Math.sin(e.ang)) / bl < -0.5) {   // 🛡️ skud forfra rammer skjoldet
+    e.shield -= dmg * 0.75; dmg *= 0.25;
+    addFx('spark', e.x, e.y, 4, 0.2, rand(-80, 80), rand(-80, 80));
+    if (e.shield <= 0) { addFx('ring', e.x, e.y, 30, 0.25); sfx('crunch'); }
+  }
   e.hp -= dmg; e.flash = 0.08;
   spray(e.x, e.y, 5, b.vx, b.vy, 0.5, 200, 0.8, 60);
   sfx('hit');
@@ -228,7 +246,9 @@ function weighted(list) {
   return list[0][0];
 }
 const fuelGap = m => (380 + m * 0.045) * rand(0.85, 1.15);
-const pickType = m => weighted([['walker', 10], ['runner', m > 150 ? 2 + m / 700 : 0], ['bloater', m > 350 ? 1.4 + m / 3000 : 0], ['tank', m > 700 ? 0.5 + m / 3000 : 0]]);
+const pickType = m => weighted([['walker', 10], ['runner', m > 150 ? 2 + m / 700 : 0], ['bloater', m > 350 ? 1.4 + m / 3000 : 0], ['tank', m > 700 ? 0.5 + m / 3000 : 0],
+  ['kamikaze', m > 600 ? 0.6 + m / 4000 : 0], ['riot', m > 900 ? 0.5 + m / 5000 : 0], ['spitter', m > 1200 ? 0.5 + m / 5000 : 0]]);
+const sidewalkX = () => chance(0.5) ? WALL_L + 18 : WALL_R - 18;     // spyttere står på fortovet
 const hordeType = m => weighted([['walker', 10], ['runner', m > 800 ? 2 : 0], ['bloater', m > 1500 ? 0.8 : 0]]);
 function resetSpawner() {
   genY = car.y - 260; rowN = 0; lastSolid = -9; hordeRows = 0;
@@ -242,7 +262,7 @@ function genRow(y) {
   if (m >= nextNitro && free.length) { addPickup('nitro', laneX(take()), y); nextNitro = m + rand(500, 750); }
   if (m >= nextWrench && free.length) { addPickup('wrench', laneX(take()), y); nextWrench = m + rand(500, 800); }
   // horde: nogle rækker fyldt med zombier på tværs af hele vejen
-  if (m >= nextHorde && hordeRows === 0) {
+  if (m >= nextHorde && hordeRows === 0 && !boss) {
     hordeRows = 4 + Math.min(6, Math.floor(m / 1000)); nextHorde = m + rand(550, 850);
     banner = 'HORDE AHEAD!'; banner2 = 'Floor it – or shoot your way through'; bannerT = 2.4; sfx('horde');
   }
@@ -253,7 +273,7 @@ function genRow(y) {
     return;
   }
   // én fast forhindring pr. række, mindst 2 rækker imellem og aldrig mere end 2 baner – der er altid vej igennem
-  if (m > 120 && rowN - lastSolid >= 2 && chance(Math.min(0.32, 0.1 + m / 18000))) {
+  if (!boss && m > 120 && rowN - lastSolid >= 2 && chance(Math.min(0.32, 0.1 + m / 18000))) {
     const kind = weighted([['wreck', 5], ['barrier', m > 300 ? 3 : 0], ['crates', 3]]);
     if (kind === 'barrier') {
       const opts = [0, 1, 2].filter(i => free.includes(i) && free.includes(i + 1));
@@ -270,7 +290,8 @@ function genRow(y) {
   }
   if (m > 200 && chance(0.05 + m / 60000)) addObstacle('oil', rand(ROAD_L + 50, ROAD_R - 50), y + rand(-30, 30), 74, 52);
   let n = Math.min(3.5, 0.45 + m / 1400); n = Math.floor(n) + (chance(n % 1) ? 1 : 0);
-  for (let i = 0; i < n; i++) spawnZombie(pickType(m), rand(ROAD_L + 14, ROAD_R - 14), y + rand(-ROW / 2, ROW / 2));
+  if (boss) n = Math.min(n, 1);                                     // under bosskampen: kun få, almindelige zombier
+  for (let i = 0; i < n; i++) { const t = boss ? (chance(0.7) ? 'walker' : 'runner') : pickType(m); spawnZombie(t, t === 'spitter' ? sidewalkX() : rand(ROAD_L + 14, ROAD_R - 14), y + rand(-ROW / 2, ROW / 2)); }
   if (free.length && chance(0.28)) { const x = laneX(take()), k = randi(3, 5); for (let i = 0; i < k; i++) addPickup('scrap', x, y - i * 26); }
   if (crossAt(Math.floor(y / BLOCK)) && chance(0.5))                // i vejkryds vælter de ind fra siden
     for (let i = 0; i < randi(2, 4); i++) spawnZombie(pickType(m), chance(0.5) ? WALL_L + 16 : WALL_R - 16, y + rand(-40, 40));
@@ -288,6 +309,17 @@ function drawZombie(c, e) {
   c.beginPath(); c.moveTo(2 * k, -8 * k); c.lineTo((reach + sw * 6) * k, -7 * k); c.moveTo(2 * k, 8 * k); c.lineTo((reach - sw * 6) * k, 7 * k); c.stroke();
   if (e.T.tank) { c.fillStyle = fl ? '#fff' : '#4a3a34'; c.beginPath(); c.ellipse(-3 * k, 0, 9 * k, 13 * k, 0, 0, 6.29); c.fill(); }
   c.fillStyle = fl ? '#fff' : e.shirt; c.beginPath(); c.ellipse(-1 * k, 0, 7 * k, 11 * k, 0, 0, 6.29); c.fill();
+  if (e.T.riot && e.shield > 0) {                                  // 🛡️ skjoldet foran
+    c.fillStyle = fl ? '#fff' : '#a9b6bd'; c.fillRect(13 * k, -13 * k, 5 * k, 26 * k);
+    c.fillStyle = 'rgba(40,70,90,0.8)'; c.fillRect(14 * k, -4 * k, 3 * k, 6 * k);
+  }
+  if (e.T.boom) {                                                  // 🧨 dynamitbundt + gnist der blinker hurtigere og hurtigere
+    c.fillStyle = '#c0302a'; for (const o of [-4, 0, 4]) c.fillRect(13 * k, (o - 1.5) * k, 9 * k, 3 * k);
+    if (e.lit && Math.sin(hudT * (10 + (3 - e.fuse) * 14)) > 0) { c.fillStyle = '#ffe060'; c.beginPath(); c.arc(23 * k, 0, 3.5 * k, 0, 6.29); c.fill(); }
+  }
+  if (e.T.spit) {                                                  // 🤮 halssæk der svulmer før den spytter
+    c.fillStyle = '#9be05a'; c.beginPath(); c.arc(8 * k, 0, (e.st > 0 ? 7 : 4.5) * k, 0, 6.29); c.fill();
+  }
   if (e.T.bloat) {
     c.fillStyle = fl ? '#fff' : '#9aa060'; c.beginPath(); c.arc(0, 0, 10 * k, 0, 6.29); c.fill();
     c.fillStyle = '#c8c070'; for (const [px, py] of [[-3, -4], [3, 3], [-1, 5], [4, -3]]) { c.beginPath(); c.arc(px * k, py * k, 1.8 * k, 0, 6.29); c.fill(); }
@@ -295,6 +327,7 @@ function drawZombie(c, e) {
   c.fillStyle = fl ? '#fff' : e.skin; c.beginPath(); c.arc(3 * k, 0, 6 * k, 0, 6.29); c.fill();
   c.fillStyle = '#ff2a10'; c.fillRect(6 * k, -3 * k, 2 * k, 2 * k); c.fillRect(6 * k, 1 * k, 2 * k, 2 * k);
   c.restore();
+  if (e.T.riot) { c.save(); c.translate(e.x, s); c.rotate(e.ang); c.fillStyle = '#26302c'; c.beginPath(); c.arc(1 * k, 0, 6.5 * k, Math.PI * 0.5, Math.PI * 1.5); c.fill(); c.restore(); }
   if (e.T.tank && e.hp < e.max) {                                   // liv over tanken
     c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(e.x - 22, s - 38, 44, 6);
     c.fillStyle = '#e04030'; c.fillRect(e.x - 21, s - 37, 42 * Math.max(0, e.hp / e.max), 4);

@@ -23,6 +23,7 @@
   .sniper:hover, .sniper:focus-visible { border-color: #4fc3d9; box-shadow: 0 0 40px rgba(79, 195, 217, .4); }
   .road:hover, .road:focus-visible { border-color: #f0c030; box-shadow: 0 0 40px rgba(240, 192, 48, .4); }
   .beast:hover, .beast:focus-visible { border-color: #b070ff; box-shadow: 0 0 40px rgba(176, 112, 255, .4); }
+  .roller:hover, .roller:focus-visible { border-color: #ff4fd8; box-shadow: 0 0 40px rgba(255, 79, 216, .45); }
   .game canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
   .info { padding: 18px 22px 22px; }
   .info h2 { font-family: Impact, 'Arial Black', sans-serif; font-size: 38px; margin: 0 0 6px; letter-spacing: 2px; font-weight: normal; }
@@ -33,6 +34,7 @@
   .sniper h2 { color: #4fc3d9; text-shadow: 0 3px 0 #002a33; }
   .road h2 { color: #f0c030; text-shadow: 0 3px 0 #3a2a00; }
   .beast h2 { color: #b070ff; text-shadow: 0 3px 0 #1e0a3a; }
+  .roller h2 { color: #ff4fd8; text-shadow: 0 3px 0 #3a0030; }
   .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
   .tags span { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: #24201c; color: #bbb; }
   .blod .tags .gore, .udbrud .tags .gore, .sniper .tags .gore, .road .tags .gore, .beast .tags .gore { background: #3a0606; color: #ff8a8a; }
@@ -43,15 +45,26 @@
   .road .play { background: #f0c030; color: #1a1400; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; letter-spacing: 2px; }
   .beast .play { background: #b070ff; color: #12041f; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; letter-spacing: 2px; }
   .sniper .play { background: #4fc3d9; color: #001a22; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; letter-spacing: 2px; }
+  .roller .play { background: #ff4fd8; color: #1a0016; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; letter-spacing: 2px; }
   .blod .play { background: #a00000; color: #fff; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; letter-spacing: 2px; }
   .key { font-size: 13px; color: #666; margin-left: 10px; }
   .hint { color: #555; font-size: 13px; margin-bottom: 30px; }
+  /* kategorier: en overskrift med streger ud til siderne */
+  .cat { display: flex; align-items: center; gap: 18px; width: 100%; max-width: 1420px; box-sizing: border-box; padding: 0 24px;
+    margin: 6px 0 22px; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; font-size: 30px; letter-spacing: 3px; color: #d8cfc4; }
+  .cat::before, .cat::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, #3a332c, transparent); }
+  .cat.arcade { color: #ff8ae6; text-shadow: 0 0 18px rgba(255, 79, 216, .45); }
+  .cat.racing { color: #ffb066; text-shadow: 0 0 18px rgba(255, 138, 30, .45); }
+  .tune:hover, .tune:focus-visible { border-color: #ff8a1e; box-shadow: 0 0 40px rgba(255, 138, 30, .45); }
+  .tune h2 { color: #ff8a1e; text-shadow: 0 3px 0 #3a1600; }
+  .tune .play { background: #ff8a1e; color: #1a0a00; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; letter-spacing: 2px; }
 </style>
 </head>
 <body>
 <h1>CHOOSE YOUR GAME</h1>
-<div class="sub">Six games. Tons of monsters. How long can you last?</div>
+<div class="sub">Seven games in two worlds. How long can you last?</div>
 
+<h3 class="cat">🧟 ZOMBIES &amp; MONSTERS</h3>
 <div class="games">
   <a class="game zombie" href="zombie/index.html">
     <canvas id="thumbZombie" width="640" height="360"></canvas>
@@ -114,6 +127,34 @@
     </div>
   </a>
 </div>
+
+<h3 class="cat arcade">⚡ ARCADE</h3>
+<div class="games">
+  <a class="game roller" href="voidroller/index.html">
+    <canvas id="thumbRoller" width="640" height="360"></canvas>
+    <div class="info">
+      <h2>VOID ROLLER</h2>
+      <p>Steer a glowing ball down an endless road in the sky. Dodge the red blocks, jump the gaps and don't roll off the edge.</p>
+      <div class="tags"><span>3D road</span><span>Endless</span><span>Faster and faster</span><span>Steer with A / D</span></div>
+      <div class="rec" id="recRoller"></div>
+      <span class="play">PLAY</span><span class="key">or press 7</span>
+    </div>
+  </a>
+</div>
+
+<h3 class="cat racing">🏎️ RACING &amp; SPORT</h3>
+<div class="games">
+  <a class="game tune" href="tuneisland/index.html">
+    <canvas id="thumbTune" width="640" height="360"></canvas>
+    <div class="info">
+      <h2>TUNE ISLAND</h2>
+      <p>Drive 18 real cars around a sunny island in 3D. Drift for coins, win medals, then tune every part – from turbo to tire pressure – and make each car your own.</p>
+      <div class="tags"><span>3D open world</span><span>18 cars</span><span>Drift + challenges</span><span>Deep tuning</span></div>
+      <div class="rec" id="recTune"></div>
+      <span class="play">PLAY</span><span class="key">or press 8</span>
+    </div>
+  </a>
+</div>
 <div class="hint">All games work best on a computer with mouse and keyboard</div>
 
 <script src="shared/shop.js"></script>
@@ -121,7 +162,7 @@
 'use strict';
 if (!CanvasRenderingContext2D.prototype.roundRect)       // ældre browsere: almindelige firkanter i stedet
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
-// ---------- rekorder fra de to spil (de gemmer dem selv i browseren) ----------
+// ---------- rekorder fra spillene (de gemmer dem selv i browseren) ----------
 try {
   const z = JSON.parse(localStorage.getItem('zo-best') || '{}');
   if (z.time) document.getElementById('recZombie').textContent =
@@ -137,11 +178,22 @@ const br = +(localStorage.getItem('br_best') || 0);
 if (br) document.getElementById('recRoad').textContent = `🏆 Your record: ${br.toLocaleString('en-US')} m`;
 const bs = +(localStorage.getItem('bs_best') || 0);
 if (bs) document.getElementById('recBeast').textContent = `🏆 Your record: ${bs} ${bs === 1 ? 'boss' : 'bosses'} slain`;
+const vr = +(localStorage.getItem('vr_best') || 0);
+if (vr) document.getElementById('recRoller').textContent = `🏆 Your record: ${vr.toLocaleString('en-US')} m`;
+const ti = +(localStorage.getItem('ti_best') || 0);
+if (ti) document.getElementById('recTune').textContent = `🏆 Best drift ${ti.toLocaleString('en-US')}`;
 // mønter til butikken – hvert spil har sin egen pung
-for (const [id, key] of [['recZombie', 'zo-shop'], ['recBlod', 'mb_shop'], ['recUdbrud', 'ud_shop'], ['recSniper', 'sn_shop'], ['recRoad', 'br_shop'], ['recBeast', 'bs_shop']]) {
+for (const [id, key] of [['recZombie', 'zo-shop'], ['recBlod', 'mb_shop'], ['recUdbrud', 'ud_shop'], ['recSniper', 'sn_shop'], ['recRoad', 'br_shop'], ['recBeast', 'bs_shop'], ['recRoller', 'vr_shop'], ['recTune', 'ti_shop']]) {
   const c = Shop.read(key).coins, el = document.getElementById(id);
   if (c) el.textContent += `${el.textContent ? ' · ' : ''}🪙 ${c.toLocaleString('en-US')} coins`;
 }
+
+// Tune Island: hvor mange af de 18 biler man ejer (kun rigtige bil-id'er tæller)
+const TI_CARS = 'golf beetle transit civic ae86 mx5 silvia m3 impreza mustang raptor rx7 skyline supra tesla gt3 huracan chiron'.split(' ');
+try {
+  const g = JSON.parse(localStorage.getItem('ti_garage') || 'null'), n = g && g.owned && typeof g.owned === 'object' ? TI_CARS.filter(id => id in g.owned).length : 0;
+  if (n) { const el = document.getElementById('recTune'); el.textContent += `${el.textContent ? ' · ' : ''}🚗 ${n}/${TI_CARS.length} cars`; }
+} catch (e) {}
 
 addEventListener('keydown', e => {
   if (e.key === '1') location.href = 'zombie/index.html';
@@ -150,6 +202,8 @@ addEventListener('keydown', e => {
   if (e.key === '4') location.href = 'sniper/index.html';
   if (e.key === '5') location.href = 'bloodroad/index.html';
   if (e.key === '6') location.href = 'beastslayer/index.html';
+  if (e.key === '7') location.href = 'voidroller/index.html';
+  if (e.key === '8') location.href = 'tuneisland/index.html';
 });
 
 // ---------- små tegnede billeder af spillene ----------
@@ -481,6 +535,88 @@ function vignette(c) {
   // bossens livsbjælke
   c.fillStyle = '#000'; c.fillRect(170, 18, 300, 14); c.fillStyle = '#a01818'; c.fillRect(172, 20, 180, 10);
   c.font = 'bold 15px Impact, Arial Black, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#e8dcc8'; c.fillText('THE BUTCHER', 320, 50);
+  vignette(c);
+})();
+// Void Roller: banen i perspektiv mod solnedgangen – røde blokke, en krystal og den glødende kugle
+(function () {
+  const c = document.getElementById('thumbRoller').getContext('2d');
+  seed = 131;
+  const HZ = 168, F = 240, camY = 2.6;
+  const g = c.createLinearGradient(0, 0, 0, 360);
+  g.addColorStop(0, '#120024'); g.addColorStop(0.25, '#4a0f5e'); g.addColorStop(HZ / 360, '#ff6a3d'); g.addColorStop(HZ / 360 + 0.12, '#4a0f5e'); g.addColorStop(1, '#05000c');
+  c.fillStyle = g; c.fillRect(0, 0, 640, 360);
+  c.fillStyle = '#fff'; for (let i = 0; i < 45; i++) { c.globalAlpha = rnd(0.3, 1); c.fillRect(rnd(0, 640), rnd(0, HZ * 0.75), 1.6, 1.6); } c.globalAlpha = 1;
+  // solen, halvt nede bag horisonten, med striber
+  const sx = 320, sy = HZ - 12, r = 74, cut = HZ + 16, a = Math.asin((cut - sy) / r);
+  const sg = c.createLinearGradient(0, sy - r, 0, cut); sg.addColorStop(0, '#fff3a8'); sg.addColorStop(0.55, '#ff9a50'); sg.addColorStop(1, '#ff3a8a');
+  c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, r, Math.PI - a, Math.PI * 2 + a); c.closePath(); c.fill();
+  c.fillStyle = '#ff6a3d'; for (let k = 0; k < 4; k++) { const y = sy + 3 + k * 6, hw = Math.sqrt(r * r - (y - sy) * (y - sy)); c.fillRect(sx - hw, y, hw * 2, 1 + k); }
+  c.fillStyle = 'rgba(20,4,30,0.9)'; c.beginPath(); c.moveTo(0, HZ + 20);                                      // bjerge
+  for (let x = 0; x <= 640; x += 32) c.lineTo(x, HZ + 14 - Math.abs(Math.sin(x * 0.021) * 22 + Math.sin(x * 0.007) * 14));
+  c.lineTo(640, HZ + 20); c.closePath(); c.fill();
+  // banen: segmenter bagfra og frem, svinger let til højre
+  const P = (x, y, z) => [320 + (x - 0.3) * F / z, HZ - (y - camY) * F / z];
+  const cx = z => 0.0035 * z * z, cy = z => -0.02 * z;
+  for (let i = 30; i >= 0; i--) {
+    const z0 = 2.2 + i * 2.2, z1 = z0 + 2.2;
+    const a0 = P(cx(z0) - 3.5, cy(z0), z0), b0 = P(cx(z0) + 3.5, cy(z0), z0), a1 = P(cx(z1) - 3.5, cy(z1), z1), b1 = P(cx(z1) + 3.5, cy(z1), z1);
+    c.fillStyle = i % 2 ? '#3b1452' : '#47195f'; c.beginPath(); c.moveTo(a0[0], a0[1]); c.lineTo(a1[0], a1[1]); c.lineTo(b1[0], b1[1]); c.lineTo(b0[0], b0[1]); c.fill();
+    c.strokeStyle = '#ff4fd8'; c.lineWidth = Math.min(4, 60 / z0); c.beginPath(); c.moveTo(a0[0], a0[1]); c.lineTo(a1[0], a1[1]); c.moveTo(b0[0], b0[1]); c.lineTo(b1[0], b1[1]); c.stroke();
+    for (const [bz, bx, bw] of [[15, -1.8, 2.6], [26, 1.6, 3], [40, -0.6, 2.4]]) {                         // røde blokke
+      if (bz < z0 || bz >= z1) continue;
+      const x = cx(bz) + bx, y = cy(bz), f0 = P(x - bw / 2, y, bz), f1 = P(x + bw / 2, y + 1.3, bz), t0 = P(x - bw / 2, y + 1.3, bz + 1.2), t1 = P(x + bw / 2, y + 1.3, bz + 1.2);
+      c.fillStyle = '#ff7a9a'; c.beginPath(); c.moveTo(f0[0], f1[1]); c.lineTo(t0[0], t0[1]); c.lineTo(t1[0], t1[1]); c.lineTo(f1[0], f1[1]); c.fill();
+      c.fillStyle = '#ff2a5a'; c.fillRect(f0[0], f1[1], f1[0] - f0[0], f0[1] - f1[1]);
+    }
+    if (z0 <= 10 && z1 > 10) {                                                                              // krystal
+      const p = P(cx(10) + 1.2, cy(10) + 0.8, 10), s = 0.3 * F / 10;
+      c.fillStyle = '#9ff6ff'; c.beginPath(); c.moveTo(p[0], p[1] - s * 1.4); c.lineTo(p[0] + s * 0.7, p[1]); c.lineTo(p[0], p[1] + s * 1.4); c.lineTo(p[0] - s * 0.7, p[1]); c.fill();
+    }
+  }
+  // kuglen
+  const bp = P(cx(6.5) - 0.2, cy(6.5) + 0.5, 6.5), br = 0.5 * F / 6.5;
+  c.fillStyle = 'rgba(255,79,216,0.28)'; c.beginPath(); c.arc(bp[0], bp[1], br * 1.6, 0, 6.29); c.fill();
+  const bg = c.createRadialGradient(bp[0] - br * 0.35, bp[1] - br * 0.4, br * 0.1, bp[0], bp[1], br);
+  bg.addColorStop(0, '#fff'); bg.addColorStop(0.45, '#ff4fd8'); bg.addColorStop(1, '#5a0650');
+  c.fillStyle = bg; c.beginPath(); c.arc(bp[0], bp[1], br, 0, 6.29); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 3; c.beginPath(); c.moveTo(bp[0] - br * 0.85, bp[1] + br * 0.3); c.lineTo(bp[0] + br * 0.85, bp[1] + br * 0.3); c.stroke();
+  c.font = 'bold 22px Impact, Arial Black, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#000'; c.fillText('1,234 m', 322, 34); c.fillStyle = '#fff'; c.fillText('1,234 m', 320, 32);
+  vignette(c);
+})();
+// Tune Island: gylden eftermiddag – en orange bil driver gennem et sving ved havet, dækrøg og kegler
+(function () {
+  const c = document.getElementById('thumbTune').getContext('2d');
+  seed = 88;
+  const HZ = 150;
+  const g = c.createLinearGradient(0, 0, 0, HZ); g.addColorStop(0, '#6ea6d8'); g.addColorStop(1, '#ffd8a0');
+  c.fillStyle = g; c.fillRect(0, 0, 640, HZ);
+  c.fillStyle = '#ffe9b0'; c.beginPath(); c.arc(120, HZ - 30, 26, 0, 6.29); c.fill();                       // solen
+  c.fillStyle = '#2f86b0'; c.fillRect(0, HZ - 6, 640, 22);                                                    // havet
+  const poly = (col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
+  poly('#a08a6a', [[330, HZ + 4], [470, 52], [520, 70], [640, 40], [640, HZ + 4]]);                          // bjerget
+  poly('#8c7658', [[470, 52], [520, 70], [560, HZ + 4], [430, HZ + 4]]);
+  poly('#7cab52', [[0, HZ + 10], [180, HZ - 4], [360, HZ + 2], [640, HZ - 6], [640, 360], [0, 360]]);        // græs
+  poly('#e3cc8e', [[0, HZ + 10], [180, HZ - 4], [260, HZ + 1], [0, HZ + 24]]);                               // strand
+  // vejen: et sving der kommer ind fra venstre
+  c.fillStyle = '#4a4b52'; c.beginPath(); c.moveTo(-40, 360); c.bezierCurveTo(120, 250, 330, 205, 430, HZ + 6); c.lineTo(470, HZ + 6);
+  c.bezierCurveTo(420, 230, 360, 300, 560, 360); c.closePath(); c.fill();
+  c.strokeStyle = '#f2f2f2'; c.lineWidth = 3; c.setLineDash([14, 12]); c.beginPath(); c.moveTo(250, 360); c.bezierCurveTo(260, 290, 380, 220, 450, HZ + 6); c.stroke(); c.setLineDash([]);
+  for (const [x, y, s] of [[150, 300, 1], [205, 262, 0.8], [440, 250, 0.8], [505, 296, 1]]) poly('#ff7a1a', [[x, y - 18 * s], [x + 8 * s, y], [x - 8 * s, y]]);   // kegler
+  for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(245,245,245,${rnd(0.25, 0.55)})`; c.beginPath(); c.arc(rnd(170, 290), rnd(250, 320), rnd(14, 30), 0, 6.29); c.fill(); }   // dækrøg
+  // bilen bagfra-skråt, lidt på tværs (drift)
+  c.save(); c.translate(330, 270); c.rotate(-0.16);
+  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 34, 92, 16, 0, 0, 6.29); c.fill();
+  c.fillStyle = '#111'; c.fillRect(-82, 8, 30, 32); c.fillRect(52, 8, 30, 32);                                 // hjul
+  poly('#f07a12', [[-86, 0], [86, 0], [80, 28], [-80, 28]]);                                                  // karrosseri
+  poly('#c85f08', [[-80, 28], [80, 28], [76, 36], [-76, 36]]);
+  poly('#f39a3e', [[-70, 0], [70, 0], [46, -34], [-46, -34]]);                                                // kabine
+  poly('#26313c', [[-58, -4], [58, -4], [40, -30], [-40, -30]]);                                              // bagrude
+  c.fillStyle = '#ff2a2a'; c.fillRect(-80, 6, 26, 8); c.fillRect(54, 6, 26, 8);                               // baglygter
+  c.fillStyle = '#222'; c.fillRect(-96, -14, 192, 6); c.fillRect(-70, -12, 6, 14); c.fillRect(64, -12, 6, 14); // vinge
+  c.fillStyle = '#fff'; c.font = 'bold 11px Arial, sans-serif'; c.textAlign = 'center'; c.fillText('SUPRA', 0, 22);
+  c.restore();
+  c.font = 'bold 22px Impact, Arial Black, sans-serif'; c.textAlign = 'center';
+  c.fillStyle = '#000'; c.fillText('DRIFT ×3   2,345', 322, 34); c.fillStyle = '#fff'; c.fillText('DRIFT ×3   2,345', 320, 32);
   vignette(c);
 })();
 </script>

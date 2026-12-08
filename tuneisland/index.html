@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tune Island</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/kit.css">
+<style>
+  :root { --accent: #ff8a1e; --accent-dark: #5a2a00; --accent-hover: #7e3c06; --accent-border: #e07010; --tint: rgba(60,28,0,.5);
+    --sub: #f3d2b0; --h-shadow: #2e1400; }
+  #view3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #e8b878; cursor: default; }
+  #game { position: relative; background: transparent; cursor: default; }
+  .screen { background: radial-gradient(ellipse at center, var(--tint), rgba(10,4,0,.88)); }
+  #menu { background: radial-gradient(ellipse at center, rgba(60,28,0,.35), rgba(10,4,0,.8)); }
+  #menu h1 { font-size: min(9vw, 84px); } #menu .sub { margin: 8px 0 16px; } #menu button { margin: 5px; padding: 9px 36px; } #menu .help { margin-top: 12px; }
+  /* ---- kortet (M): lærredet tegner kortet, skærmen har kun knappen ---- */
+  #map { background: none; justify-content: flex-end; align-items: flex-end; padding: 0 5vw 3vh 0; box-sizing: border-box; }
+  #map button { min-width: 200px; }
+  /* ---- garagen: bilen drejer til venstre, panelet til højre ---- */
+  #garage { flex-direction: row; align-items: stretch; justify-content: space-between; text-align: left;
+    background: linear-gradient(90deg, rgba(0,0,0,0) 35%, rgba(12,8,4,.55) 55%); }
+  #garage button { min-width: 0; margin: 2px; padding: 6px 12px; font-size: 15px; letter-spacing: 1px; box-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  #garage button.poor { opacity: .55; }
+  #garage button:disabled { opacity: .35; cursor: default; }
+  #gLeft { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 16px 22px; min-width: 0; }
+  #gHead { display: flex; align-items: center; gap: 10px; }
+  #gHead button { font-size: 26px; padding: 4px 16px; }
+  .g-name { font: 34px Impact, 'Arial Black', sans-serif; color: #fff; letter-spacing: 1px; text-shadow: 0 3px 0 #000; line-height: 1.05; }
+  .g-sub, .g-meta { color: var(--sub); font-size: 14px; }
+  #gCars { display: flex; flex-wrap: wrap; gap: 2px; max-width: 640px; }
+  #gCars button { font: 13px system-ui, sans-serif; letter-spacing: 0; padding: 4px 8px; background: rgba(0,0,0,.6); border-color: #555; }
+  #gCars button.own { border-color: var(--accent-border); }
+  #gCars button.sel { background: var(--accent); color: #000; }
+  #gPanel { width: min(560px, 46vw); background: rgba(16,12,8,.94); border-left: 2px solid var(--accent); display: flex; flex-direction: column;
+    padding: 12px 14px 8px; box-sizing: border-box; }
+  #gTop { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+  #gTop .g-coins { font: 22px Impact, 'Arial Black', sans-serif; color: #ffd860; white-space: nowrap; }
+  #gTop button.sel { background: var(--accent); color: #000; }
+  #gList { flex: 1; overflow-y: auto; padding-right: 4px; font-size: 14px; }
+  .g-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .g-row .g-txt { flex: 1; min-width: 0; }
+  .g-row .g-txt b { color: #fff; display: block; }
+  .g-pips { color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+  .g-h { font: 16px Impact, 'Arial Black', sans-serif; color: var(--accent); letter-spacing: 1px; margin: 10px 2px 3px; }
+  .g-chips { display: flex; flex-wrap: wrap; gap: 2px; }
+  #garage .g-chips button { font: 13px system-ui, sans-serif; letter-spacing: 0; padding: 5px 9px; background: rgba(255,255,255,.06); border-color: #555; }
+  #garage .g-chips button.sel { background: var(--accent); color: #000; border-color: var(--accent); }
+  .g-sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; border: 1px solid #000; }
+  .g-row input[type=range] { width: 150px; accent-color: var(--accent); }
+  .g-val { width: 46px; text-align: right; color: #ffd7a8; font-variant-numeric: tabular-nums; }
+  .g-lock { color: #999; font-size: 13px; }
+  #gBars { margin: 8px 0 4px; font-size: 13px; }
+  .g-bar { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+  .g-bar span { width: 92px; color: #ccc; }
+  .g-track { flex: 1; height: 9px; background: rgba(255,255,255,.1); border-radius: 5px; position: relative; overflow: hidden; }
+  .g-track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 5px; }
+  .g-track i.up { background: #5fe36a; } .g-track i.down { background: #ff4a3a; }
+  .g-pi { font: 20px Impact, 'Arial Black', sans-serif; color: #fff; margin-bottom: 3px; }
+  .g-cls { display: inline-block; min-width: 26px; text-align: center; border-radius: 4px; padding: 0 5px; color: #000; background: #ffd860; }
+  #gFoot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; margin-top: 4px; }
+  #gFoot button.go { background: var(--accent); color: #000; font-size: 18px; }
+  .g-note { color: #8a7f74; font-size: 11px; margin-top: 4px; text-align: right; }
+  .g-pro { color: #7dff9a; } .g-con { color: #ff8a7a; }
+</style>
+</head>
+<body>
+<canvas id="view3d"></canvas>
+<div id="wrap"><canvas id="game"></canvas></div>
+
+<div id="menu" class="screen on">
+  <h1>TUNE<br>ISLAND</h1>
+  <div class="sub">Drift. Tune. Repeat. Your garage, your island.</div>
+  <button data-act="start">DRIVE</button>
+  <button data-act="garage">GARAGE</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="menuAdmin">🔑 ADMIN</button>
+  <div class="best" id="bestTxt"></div>
+  <div class="warn" id="warn3d"></div>
+  <div class="help">
+    <kbd>W</kbd> gas · <kbd>S</kbd> brake / reverse · <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> handbrake · <kbd>Shift</kbd> nitro<br>
+    <kbd>C</kbd> camera · <kbd>R</kbd> reset car · <kbd>M</kbd> map · <kbd>Esc</kbd> / <kbd>P</kbd> pause
+  </div>
+</div>
+
+<div id="pause" class="screen">
+  <h2>PAUSE</h2>
+  <button data-act="resume">RESUME</button>
+  <button data-act="toGarage">🔧 GO TO GARAGE</button>
+  <button data-act="map">🗺 MAP</button>
+  <button data-act="settings">SETTINGS</button>
+  <button data-act="menu">MAIN MENU</button>
+  <button data-act="games">ALL GAMES</button>
+  <button data-act="admin" id="pauseAdmin">🛠 ADMIN</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="row"><span>Sound</span><button data-toggle="sound"></button></div>
+  <div class="row"><span>Screen shake</span><button data-toggle="shake"></button></div>
+  <div class="row"><span>High graphics (shadows)</span><button data-toggle="hiQuality"></button></div>
+  <button data-act="back" style="margin-top:18px">BACK</button>
+</div>
+
+<div id="map" class="screen">
+  <button data-act="map">CLOSE MAP (M)</button>
+</div>
+
+<div id="garage" class="screen">
+  <div id="gLeft">
+    <div><div id="gHead"></div><div id="gInfo"></div></div>
+    <div id="gCars"></div>
+  </div>
+  <div id="gPanel">
+    <div id="gTop"></div>
+    <div id="gList"></div>
+    <div id="gBars"></div>
+    <div id="gFoot"></div>
+    <div class="g-note">Not affiliated with any car maker. Car names are trademarks of their owners.</div>
+  </div>
+</div>
+
+<script src="../shared/shop.js"></script>
+<script src="../shared/admin.js"></script>
+<script src="../shared/kit.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/tuning.js"></script>
+<script src="js/garage.js"></script>
+<script src="js/world.js"></script>
+<script src="js/props.js"></script>
+<script src="js/damage.js"></script>
+<script src="js/score.js"></script>
+<script src="js/carmodel.js"></script>
+<script src="js/render.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/garageui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -38,6 +38,12 @@ function sfx(name) {
     case 'milestone': tone(600, 900, 0.15, 0.2, 'triangle'); tone(900, 1350, 0.2, 0.2, 'triangle', 0.12); break;
     case 'sputter': tone(90, 40, 0.5, 0.25, 'sawtooth'); noise(0.3, 0.2, 400, 100, 'lowpass', 1, 0.3); break;
     case 'groan': tone(rand(70, 110), rand(40, 60), 0.6, 0.08, 'sawtooth'); break;
+    case 'roar': tone(90, 45, 1.0, 0.4, 'sawtooth'); noise(0.9, 0.35, 700, 120, 'bandpass', 1); break;
+    case 'horn': tone(220, 220, 0.5, 0.22, 'square'); tone(277, 277, 0.5, 0.16, 'square'); break;
+    case 'stomp': noise(0.6, 0.9, 500, 40); tone(60, 25, 0.5, 0.6); break;
+    case 'spit': noise(0.2, 0.35, 1800, 400, 'bandpass', 2); break;
+    case 'sizzle': noise(0.5, 0.2, 5000, 2500, 'highpass'); break;
+    case 'bossdie': noise(1.5, 1, 800, 30); tone(120, 30, 1.4, 0.6, 'sawtooth'); break;
   }
 }
 // motoren: én tone der hele tiden følger farten
@@ -61,7 +67,7 @@ function engineSound() {
 // ---------- turen ----------
 function newGame() {
   meters = 0; kills = roadkills = shotKills = scrap = combo = bestCombo = 0; comboT = 0; topKmh = 0; endReason = ''; dyingT = 0;
-  zombies = []; obstacles = []; pickups = []; bullets = []; texts = []; resetWorld();
+  zombies = []; obstacles = []; pickups = []; bullets = []; texts = []; resetWorld(); resetBosses();
   resetCar(); carScr = VH * 0.7; camY = car.y - carScr; resetSpawner(); genAhead();
   nextMilestone = 1000; paid = false;
   banner = 'DRIVE!'; banner2 = 'W to gas · hold click to shoot · grab the fuel cans'; bannerT = 2.6;
@@ -96,7 +102,7 @@ function update(dt) {
     nextMilestone += 1000;
   }
   genAhead();
-  updateZombies(dt); updateBullets(dt); carObstacles(dt); updatePickups(dt); updateGore(dt);
+  updateZombies(dt); updateRoadBoss(dt); updateBullets(dt); carObstacles(dt); updatePickups(dt); updateGore(dt);
   if (comboT > 0 && (comboT -= dt) <= 0) combo = 0;
   if ((bloodT -= dt) <= 0) { bloodT = 0.2; checkBloodyTires(); }
   if ((cleanT -= dt) <= 0) {
@@ -123,12 +129,14 @@ function update(dt) {
 function drawScene(c) {
   drawCity(c); drawDecals(c);
   for (const o of obstacles) if (o.kind === 'oil' && !o.dead) drawObstacle(c, o);
+  drawPuddles(c); drawBossWarn(c);
   for (const p of pickups) drawPickup(c, p);
   for (const o of obstacles) if (o.kind !== 'oil' && !o.dead) drawObstacle(c, o);
   for (const e of zombies) if (!e.latched) drawZombie(c, e);
+  drawRoadBoss(c);
   drawCar(c);
   for (const e of zombies) if (e.latched) drawZombie(c, e);
-  drawBullets(c); drawFlying(c);
+  drawBullets(c); drawThrown(c); drawFlying(c);
   c.fillStyle = 'rgba(10,12,34,0.26)'; c.fillRect(-30, -30, VW + 60, VH + 60);      // skumring
   drawHeadlights(c); drawFx(c); drawTexts(c);
 }
@@ -159,6 +167,7 @@ function speedometer(c, x, y) {
 }
 function drawHud(c) {
   const blink = ((hudT * 4) | 0) % 2;
+  drawBossBar(c);
   txt(c, `${fmtNum(meters)} m`, 24, 48, 42, '#fff');
   txt(c, `record ${fmtNum(best)} m`, 26, 70, 14, '#bbb', 'left', SYS);
   if (Admin.god) txt(c, '🛡 GOD MODE', 26, 92, 14, '#4ad0ff', 'left', SYS);
@@ -222,6 +231,7 @@ function openAdmin() {
       { label: '🧟 Send a horde', fn: sendHorde },
       { label: '⛽ Full fuel + repair', fn: () => { car.fuel = car.fuelMax; car.hp = car.max; car.nitro = car.nitroMax; } },
       { label: '🚀 ∞ Nitro', toggle: () => adminNitro, fn: () => { adminNitro = !adminNitro; } },
+      { label: '👑 Send a boss', fn: () => { if (!boss) startRoadBoss(); } },
     ] : [],
     onClose: () => { if (back === 'over') updateOverCoins(); else updateBest(); show(back); },
   });
