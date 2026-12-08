@@ -7,12 +7,29 @@
 const VW = 1280, VH = 720;
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
+// Spillet regner altid i 1280×720, men lærredet har skærmens rigtige antal pixels (RS = pixels pr. spil-pixel),
+// så det er skarpt på fx en Retina-skærm. RS_MAX falder til 1, hvis computeren ikke kan følge med (kitPerf).
+let RS = 1, RS_MAX = 2;
 cv.width = VW; cv.height = VH;
 function fit() {
   const s = Math.min(innerWidth / VW, innerHeight / VH);
   cv.style.width = VW * s + 'px'; cv.style.height = VH * s + 'px';
+  RS = Math.round(clampRS(s * (globalThis.devicePixelRatio || 1)) * 100) / 100;
+  const w = Math.round(VW * RS), h = Math.round(VH * RS);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
 }
+function clampRS(v) { return Math.max(1, Math.min(RS_MAX, v || 1)); }
 addEventListener('resize', fit); fit();
+function applyRS(c) { c.setTransform(RS, 0, 0, RS, 0, 0); c.imageSmoothingQuality = 'high'; }
+// glidende snit af billedtiden over 2 s – er det over 25 ms (under 40 fps) med ekstra pixels, går vi tilbage til 1×
+const kitPerfWin = [];
+let kitPerfSum = 0;
+function kitPerf(ms) {
+  if (!(ms > 0) || ms > 250) return;
+  kitPerfWin.push(ms); kitPerfSum += ms;
+  while (kitPerfWin.length > 1 && kitPerfSum - kitPerfWin[0] >= 2000) kitPerfSum -= kitPerfWin.shift();
+  if (RS > 1 && kitPerfSum >= 1990 && kitPerfSum / kitPerfWin.length > 25) { RS_MAX = 1; fit(); }
+}
 
 // ---------- små hjælpere ----------
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -154,11 +171,14 @@ function showShopScreen(shop) {
 }
 
 // ---------- løkken ----------
+function kitDrawFrame(dt) { applyRS(ctx); update(dt); draw(ctx); }
 function startLoop() {
   let last = 0;
   function frame(t) {
-    const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60; last = t;
-    update(dt); draw(ctx);
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60;
+    if (last && typeof document !== 'undefined' && !document.hidden) kitPerf(t - last);
+    last = t;
+    kitDrawFrame(dt);
     mouse.pressed = false;
     requestAnimationFrame(frame);
   }

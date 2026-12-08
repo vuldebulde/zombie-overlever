@@ -13,9 +13,25 @@
   .card { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 210px; min-width: 0; min-height: 230px; padding: 18px 14px;
     margin: 0; background: #1e1228; border: 2px solid var(--accent-border); border-radius: 12px; letter-spacing: 0; transition: transform .12s; }
   .card:hover { background: #2e1a40; transform: translateY(-5px); }
+  .card.rar-c { border-color: #d8d0e0; }
+  .card.rar-r { border-color: #4a9cff; box-shadow: 0 0 12px rgba(74,156,255,0.35); }
+  .card.rar-e { border-color: #b060ff; box-shadow: 0 0 16px rgba(176,96,255,0.45); }
+  .card.rar-l { border-color: #ffc840; box-shadow: 0 0 22px rgba(255,200,64,0.6); background: #2a1e10; }
+  .cr { font: bold 11px system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #bbb; }
+  .rar-r .cr { color: #7ab8ff; } .rar-e .cr { color: #c890ff; } .rar-l .cr { color: #ffd860; }
   .ci { font-size: 52px; line-height: 1; }
   .cn { font: 22px Impact, 'Arial Black', sans-serif; color: var(--accent); letter-spacing: 1px; }
   .cd { font: 15px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #ddd; line-height: 1.4; }
+  #weapons { --shop-accent: var(--accent); }
+  #weaponList .shop-item.eq { box-shadow: inset 0 0 0 2px #ffd860; }
+  #weaponList .shop-item.locked { opacity: .5; }
+  .world-pick { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 8px 0 12px; }
+  .world-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 210px; margin: 0; padding: 10px 12px; letter-spacing: 0;
+    background: #1e1228; border: 2px solid var(--accent-border); border-radius: 10px; font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #ddd; }
+  .world-btn b { font: 18px Impact, 'Arial Black', sans-serif; color: var(--accent); letter-spacing: 1px; }
+  .world-btn .wp { font-size: 12px; color: #aaa; }
+  .world-btn.eq { box-shadow: inset 0 0 0 2px #ffd860; } .world-btn.eq .wp { color: #ffd860; }
+  .world-btn.locked { opacity: .45; }
   .cl { margin-top: auto; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #aaa; }
 </style>
 </head>
@@ -24,8 +40,9 @@
 
 <div id="menu" class="screen on">
   <h1>BEAST<br>SLAYER</h1>
-  <div class="sub">Five monsters wait in the pit. No small fry – only bosses.<br>Then they come back stronger.</div>
+  <div class="sub">Fifteen monsters in three worlds. No small fry – only bosses.<br>Then they come back stronger.</div>
   <button data-act="start">START</button>
+  <button data-act="weapons" id="weaponBtn">🔫 WEAPON</button>
   <button data-act="shop">🪙 SHOP</button>
   <button data-act="settings">SETTINGS</button>
   <button data-act="games">ALL GAMES</button>
@@ -33,7 +50,8 @@
   <div class="help">
     <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / arrows to move &nbsp;·&nbsp; aim with the mouse &nbsp;·&nbsp; hold <b>click</b> to shoot<br>
     <kbd>Shift</kbd> or <kbd>Space</kbd> to dash – you can't be hurt while dashing &nbsp;·&nbsp; <kbd>Esc</kbd> / <kbd>P</kbd> pause<br>
-    Red zones show where an attack will land – get out before they fill up &nbsp;·&nbsp; After each boss you pick an upgrade card
+    Red zones show where an attack will land – get out before they fill up &nbsp;·&nbsp; After each boss you pick an upgrade card<br>
+    Slay bosses to unlock new weapons
   </div>
   <div class="best" id="bestTxt"></div>
   <div class="best" id="coinTxt"></div>
@@ -72,11 +90,21 @@
   <button data-act="shopBack">BACK</button>
 </div>
 
+<div id="weapons" class="screen">
+  <h2>🔫 WEAPONS</h2>
+  <div style="color:#bba; font-size:14px">Slay a boss to unlock its weapon · your choice is remembered</div>
+  <div id="weaponList"></div>
+  <div style="color:#bba; font-size:14px; margin-top:10px">START WORLD · buy Shortcut in the shop to skip ahead to a world you have reached</div>
+  <div id="worldPick"></div>
+  <button data-act="weaponsBack">BACK</button>
+</div>
+
 <div id="over" class="screen">
   <h2>YOU WERE DEVOURED</h2>
   <div class="stats" id="overStats"></div>
   <div class="best" id="overCoins" style="font-size:20px;margin:-6px 0 14px"></div>
   <button data-act="start">TRY AGAIN</button>
+  <button data-act="weapons">🔫 WEAPONS</button>
   <button data-act="shop">🪙 SHOP</button>
   <button data-act="menu">MAIN MENU</button>
   <button data-act="games">ALL GAMES</button>
@@ -89,7 +117,12 @@
 <script src="js/hazards.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/player.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/allies.js"></script>
 <script src="js/bosses.js"></script>
+<script src="js/bosses2.js"></script>
+<script src="js/bosses3.js"></script>
+<script src="js/worlds.js"></script>
 <script src="js/shop.js"></script>
 <script src="js/main.js"></script>
 </body>

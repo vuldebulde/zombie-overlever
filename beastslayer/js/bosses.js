@@ -1,17 +1,19 @@
 'use strict';
-// ===== Beast Slayer – de fem bosser =====
+// ===== Beast Slayer – boss-motoren + verden 1 (THE PIT): de første fem bosser =====
 // Hvert angreb er en generator-funktion: "yield 0.8" = vent 0,8 sek, "const dt = yield 0" = vent til næste frame.
 // Så kan et angreb skrives som en lige historie: varsl → vent → storm frem → ram muren → bliv svimmel.
 
 let bosses = [], bossIdx = 0, loop = 0, bossName = '', bossTitle = '';
 const spd = () => Math.min(1.6, 1 + loop * 0.1);                     // hurtigere for hver runde
-const tele = (b, s) => s * Math.max(0.6, 1 - loop * 0.08) * (b.phase === 2 ? 0.85 : 1);   // varslerne bliver kortere
+const tele = (b, s) => s * Math.max(0.6, 1 - loop * 0.08) * (b.phase >= 2 ? 0.85 : 1);   // varslerne bliver kortere
 const hpMul = () => 1 + loop * 0.7 + loop * loop * 0.12;
 
 function makeUnit(def, x, y, hp, r) {
   return { def, x, y, r, hp: hp * hpMul(), max: hp * hpMul(), co: null, wait: 0, idle: 1.8, phase: 1, stun: 0, flash: 0, face: Math.PI / 2,
     anim: rand(0, 6), air: 0, dead: false, contact: 12, charging: false, speed: 80, tx: x, ty: y, mt: rand(0, 6), beam: null, glow: 0, atk: '' };
 }
+// som weightedFn, men angreb bossen ikke har brugt de sidste 4 gange får 3× vægt – så alle angreb kommer i spil
+function freshPick(b, list) { const h = b.hist || []; return weightedFn(list.map(([f, w]) => [f, w > 0 && !h.includes(f) ? w * 3 : w])); }
 function weightedFn(list) {
   let r = Math.random() * list.reduce((s, x) => s + x[1], 0);
   for (const [f, w] of list) if ((r -= w) <= 0) return f;
@@ -38,30 +40,47 @@ function moveTo(b, dt, x, y, sp) {
 function ringShots(x, y, n, off, speed, o) { for (let i = 0; i < n; i++) shot(x, y, off + i / n * Math.PI * 2, speed, o); }
 
 function spawnBoss(i) {
-  const def = BOSSES[i];
+  const def = runOrder[i] || BOSSES[i];
   bosses = def.spawn();
   bossName = def.name; bossTitle = def.title;
   banner = def.name; banner2 = def.title; bannerT = 2.6; sfx('roar');
 }
-function bossAlive() { return bosses.some(b => !b.dead); }
+function bossAlive() { return bosses.some(b => !b.dead && !b.decoy); }          // lokkebosser tæller ikke
 function updateBosses(dt) {
   for (const b of bosses) {
     if (b.dead) continue;
     b.anim += dt;
     if (b.flash > 0) b.flash -= dt;
     if (b.glow > 0) b.glow -= dt;
-    if (b.stun > 0) { b.stun -= dt; if (chance(dt * 6)) addFx('spark', b.x + rand(-20, 20), b.y - b.r, 4, 0.4, rand(-60, 60), rand(-80, -20)); continue; }
-    if (b.phase === 1 && b.hp <= b.max * 0.5) {
-      b.phase = 2; floatText(b.x, b.y - b.r - 20, 'ENRAGED!', '#ff3030', 30, 1.4); sfx('roar'); shake(10);
+    if (b.decoyT !== undefined && (b.decoyT -= dt) <= 0) { popDecoy(b); continue; }   // illusioner holder ikke evigt
+    if (b.burn || b.venom || b.frost) {                                // kortenes statuseffekter: brand, gift og frost
+      let d = 0;
+      if (b.burn) { d += b.burn.dps * dt; if ((b.burn.t -= dt) <= 0) b.burn = null; }
+      if (b.venom) { d += b.venom.n * b.venom.dps * dt; if ((b.venom.t -= dt) <= 0) b.venom = null; }
+      if (b.frost) b.frost = Math.max(0, b.frost - dt * 0.06);
+      if (d > 0) { tickDamage(b, d, b.x, b.y, undefined, false); if (b.dead) continue; }
     }
+    const bdt = dt * (1 - (b.frost || 0));                             // frost gør bossen langsommere
+    if (b.def.tick) b.def.tick(b, dt);                                 // ting der kører hele tiden (fx droner der kredser)
+    if (b.stun > 0) { b.stun -= dt; if (chance(dt * 6)) addFx('spark', b.x + rand(-20, 20), b.y - b.r, 4, 0.4, rand(-60, 60), rand(-80, -20)); continue; }
+    const ph = b.def.phases || [0.5];                                 // HP-andele hvor næste fase starter
+    while (!b.decoy && b.phase - 1 < ph.length && b.hp <= b.max * ph[b.phase - 1]) {
+      b.phase++; floatText(b.x, b.y - b.r - 20, b.phase > 2 ? 'FINAL FORM!' : 'ENRAGED!', '#ff3030', 30, 1.4); sfx('roar'); shake(10);
+      if (b.def.onPhase) b.def.onPhase(b, b.phase);
+    }
+    if (b.hp < b.max * 0.5 && !b.under && !b.decoy && chance(dt * 3)) splat(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(-b.r, b.r) * 0.6, rand(3, 6), 0.7, b.def.blood);
     if (b.co) {
-      if ((b.wait -= dt) <= 0) { const r = b.co.next(dt); if (r.done) { b.co = null; b.charging = false; b.air = 0; b.beam = null; b.idle = b.def.idle(b); } else b.wait = r.value; }
+      if ((b.wait -= bdt) <= 0) { const r = b.co.next(bdt); if (r.done) { b.co = null; b.charging = false; b.air = 0; b.beam = null; b.under = false; b.fade = 0; b.mirror = false; b.chain = false; b.idle = b.def.idle(b); } else b.wait = r.value; }
     } else {
-      b.def.move(b, dt);
-      if ((b.idle -= dt) <= 0) { const f = b.def.attack(b); b.atk = f.name; b.co = f(b); b.wait = 0; }
+      b.def.move(b, bdt);
+      if ((b.idle -= bdt) <= 0) {
+        let f = b.def.attack(b);
+        if (f === b.lastAtk) f = b.def.attack(b);                       // samme angreb to gange i træk? træk én gang om (mere variation)
+        b.lastAtk = f; b.hist = [...(b.hist || []).slice(-3), f]; b.atk = f.name; b.co = f(b); b.wait = 0;
+      }
     }
     keepIn(b);
-    if (b.air <= 0 && Math.hypot(player.x - b.x, player.y - b.y) < b.r + player.r + 2) hurtPlayer(b.contact * (b.charging ? 1.8 : 1), b.x, b.y);
+    if (b.air <= 0 && !b.under && b.contact > 0 && Math.hypot(player.x - b.x, player.y - b.y) < b.r + player.r + 2) hurtPlayer(b.contact * (b.charging ? 1.8 : 1), b.x, b.y);
   }
 }
 function killBossUnit(b) {
@@ -74,11 +93,12 @@ function killBossUnit(b) {
   addFx('flash', b.x, b.y, b.r * 3, 0.5); addFx('ring', b.x, b.y, b.r * 4, 0.6);
   shake(22); sfx('bossdie');
   if (b.def.onDeath) b.def.onDeath(b);
-  if (!bossAlive()) bossSlain();
+  if (!bossAlive()) { for (const d of bosses) if (!d.dead && d.decoy) popDecoy(d); bossSlain(); }
 }
 
 // ================= 1. THE BUTCHER =================
 const BUTCHER = {
+  id: 'butcher', world: 1, atks: ['butcherCharge', 'butcherLeap', 'butcherCleave'],
   name: 'THE BUTCHER', title: 'He has been sharpening his cleaver', skin: '#c89a8a', blood: null,
   spawn() { const b = makeUnit(this, ACX, AY0 + 100, 1400, 40); b.speed = 85; b.contact = 12; return [b]; },
   move(b, dt) { chase(b, dt, b.speed * spd(), 0); },
@@ -128,6 +148,7 @@ function* butcherCleave(b) {
 
 // ================= 2. THE BROODMOTHER =================
 const BROOD = {
+  id: 'brood', world: 1, atks: ['broodEggs', 'broodAcid', 'broodFan'],
   name: 'THE BROODMOTHER', title: 'Her children are hungry', skin: '#b88a98', blood: '#6a7a20',
   spawn() { const b = makeUnit(this, ACX, AY0 + 130, 1600, 50); b.speed = 45; b.contact = 10; return [b]; },
   move(b, dt) {
@@ -173,6 +194,7 @@ function* broodFan(b) {
 
 // ================= 3. THE ROT EYE =================
 const EYE = {
+  id: 'eye', world: 1, atks: ['eyeSpiral', 'eyeRings', 'eyeLaser'],
   name: 'THE ROT EYE', title: 'It sees everything', skin: '#e8dcc0', blood: '#5a1a5a',
   spawn() { const b = makeUnit(this, ACX, AY0 + 140, 1500, 44); b.speed = 120; b.contact = 10; return [b]; },
   move(b, dt) { b.mt += dt; moveTo(b, dt, ACX + Math.cos(b.mt * 0.5) * 320, ACY - 50 + Math.sin(b.mt * 0.8) * 130, b.speed * spd()); b.face = toPlayer(b); },
@@ -218,6 +240,7 @@ function* eyeLaser(b) {
 
 // ================= 4. THE TWIN HOUNDS =================
 const HOUNDS = {
+  id: 'hounds', world: 1, atks: ['houndLunge', 'houndHowl'],
   name: 'THE TWIN HOUNDS', title: 'Two heads, one hunger', skin: '#8a4a3a', blood: null,
   spawn() {
     const a = makeUnit(this, ACX - 220, AY0 + 100, 800, 28), b = makeUnit(this, ACX + 220, AY0 + 100, 800, 28);
@@ -259,6 +282,7 @@ function* houndHowl(b) {
 
 // ================= 5. THE FLESH TITAN =================
 const TITAN = {
+  id: 'titan', world: 1, atks: ['titanSpikes', 'titanSweep', 'titanBurst', 'titanSummon'],
   name: 'THE FLESH TITAN', title: 'The mountain walks', skin: '#c89080', blood: null,
   spawn() { const b = makeUnit(this, ACX, AY0 + 130, 2600, 62); b.speed = 48; b.contact = 16; return [b]; },
   move(b, dt) { chase(b, dt, b.speed * spd(), 120); },
@@ -298,7 +322,7 @@ function* titanSummon(b) {
   for (let i = 0; i < 4 + loop; i++) spawnMob('walker', b.x + rand(-90, 90), b.y + rand(-90, 90));
   yield 0.8;
 }
-const BOSSES = [BUTCHER, BROOD, EYE, HOUNDS, TITAN];
+const BOSSES_W1 = [BUTCHER, BROOD, EYE, HOUNDS, TITAN];          // verden 1 – THE PIT (BOSSES samles i worlds.js)
 
 // ================= tegning =================
 function shadow(c, b, k = 1) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(b.x + 6, b.y + 10, b.r * 1.05 * k, b.r * 0.8 * k, 0, 0, 6.29); c.fill(); }
@@ -401,4 +425,51 @@ function drawStars(c, x, y, t) {
   c.fillStyle = '#ffd860';
   for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * 18, y + Math.sin(a) * 6, 3.5, 0, 6.29); c.fill(); }
 }
-function drawBosses(c) { for (const b of bosses) if (!b.dead) b.def.draw(c, b); }
+function drawBosses(c) {
+  for (const b of bosses) {
+    if (b.dead) continue;
+    if (b.under) { drawBurrow(c, b); continue; }                       // nedgravet: kun en krusning i jorden
+    if (b.fade) c.globalAlpha = 1 - b.fade;
+    b.def.draw(c, b); drawWounds(c, b);
+    c.globalAlpha = 1;
+    if (b.mirror) { c.strokeStyle = `rgba(230,245,255,${0.6 + Math.sin(b.anim * 20) * 0.3})`; c.lineWidth = 4; c.beginPath(); c.arc(b.x, b.y, b.r + 10, 0, 6.29); c.stroke(); }
+    if (b.drones) for (const d of b.drones) if (d.hp > 0) drawDrone(c, b.x + Math.cos(d.a) * b.droneR, b.y + Math.sin(d.a) * b.droneR, b.anim);
+    drawStatus(c, b);
+  }
+}
+// brand (flammer), gift (grønne bobler) og frost (blå rim) fra kortene
+function drawStatus(c, b) {
+  if (b.burn) for (let i = 0; i < 5; i++) {
+    const a = b.anim * 2 + i * 1.26, x = b.x + Math.cos(a) * b.r * 0.7, y = b.y + Math.sin(a) * b.r * 0.5 - ((b.anim * 60 + i * 13) % 20);
+    c.fillStyle = i % 2 ? 'rgba(255,140,30,0.75)' : 'rgba(255,220,80,0.75)'; c.beginPath(); c.arc(x, y, 5 - ((b.anim * 60 + i * 13) % 20) / 5, 0, 6.29); c.fill();
+  }
+  if (b.venom) { c.fillStyle = 'rgba(120,230,60,0.7)'; for (let i = 0; i < Math.min(6, b.venom.n); i++) { const a = i * 1.05 + b.anim; c.beginPath(); c.arc(b.x + Math.cos(a) * b.r * 0.9, b.y + Math.sin(a) * b.r * 0.9, 3, 0, 6.29); c.fill(); } }
+  if (b.frost > 0.01) { c.strokeStyle = `rgba(170,225,255,${Math.min(0.8, b.frost * 4)})`; c.lineWidth = 4; c.beginPath(); c.arc(b.x, b.y, b.r + 4, 0, 6.29); c.stroke(); }
+}
+// huller og blod: hvert træf efterlader et lille sår (højst 14 – det ældste forsvinder)
+function addWound(b, hx, hy) {
+  if (!b.wounds) b.wounds = [];
+  let dx = hx - b.x, dy = hy - b.y; const d = Math.hypot(dx, dy), lim = b.r * 0.8;
+  if (d > lim) { dx *= lim / d; dy *= lim / d; }
+  b.wounds.push({ dx, dy, r: rand(2, 3.6), drip: rand(4, 10) });
+  if (b.wounds.length > 14) b.wounds.shift();
+}
+function drawWounds(c, b) {
+  if (!b.wounds || !goreOn()) return;
+  for (const w of b.wounds) {
+    const x = b.x + w.dx, y = b.y + w.dy;
+    c.fillStyle = '#5a0606'; c.beginPath(); c.arc(x, y, w.r * 1.5, 0, 6.29); c.fill();
+    c.fillStyle = '#1a0202'; c.beginPath(); c.arc(x, y, w.r, 0, 6.29); c.fill();
+    c.strokeStyle = 'rgba(140,10,10,0.8)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y + w.r); c.lineTo(x + 0.5, y + w.r + w.drip); c.stroke();
+  }
+}
+function drawBurrow(c, b) {
+  c.fillStyle = 'rgba(40,30,20,0.55)'; c.beginPath(); c.ellipse(b.x, b.y, b.r * 0.9, b.r * 0.5, 0, 0, 6.29); c.fill();
+  c.strokeStyle = 'rgba(160,140,100,0.5)'; c.lineWidth = 2;
+  for (let k = 0; k < 3; k++) { const rr = b.r * (0.5 + ((b.anim * 0.8 + k / 3) % 1) * 0.9); c.beginPath(); c.ellipse(b.x, b.y, rr, rr * 0.55, 0, 0, 6.29); c.stroke(); }
+}
+function drawDrone(c, x, y, t) {
+  c.fillStyle = 'rgba(255,240,160,0.35)'; c.beginPath(); c.ellipse(x - 5, y - 4, 6, 3, Math.sin(t * 40) * 0.5, 0, 6.29); c.ellipse(x + 5, y - 4, 6, 3, -Math.sin(t * 40) * 0.5, 0, 6.29); c.fill();
+  c.fillStyle = '#c8a020'; c.beginPath(); c.ellipse(x, y, 6, 8, 0, 0, 6.29); c.fill();
+  c.fillStyle = '#2a2010'; c.fillRect(x - 6, y - 1, 12, 2.5); c.fillRect(x - 5, y + 3, 10, 2);
+}

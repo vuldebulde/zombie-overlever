@@ -2,9 +2,12 @@
 // ===== Fælles butik til alle spillene: mønter der gemmes, og opgraderinger man køber for dem =====
 // Hvert spil har sin egen pung (sin egen nøgle i browserens hukommelse), fx Shop.create('mb_shop', VARER).
 // En vare: { id, icon, name, desc, cost: [pris for trin 1, trin 2, ...] } – antal trin = antal priser.
+// Eller uendelig: { id, icon, name, desc, endless: { base, mul } } – ingen top, pris = base · mul^trin (trin højst 999).
+// Valgfrit group: 'Navn' – så viser butikken en overskrift før første vare i hver gruppe.
 
 const Shop = (() => {
   const nat = v => (typeof v === 'number' && Number.isFinite(v) && v > 0) ? Math.floor(v) : 0;   // et helt tal ≥ 0
+  const top = it => it.endless ? 999 : it.cost.length;                                     // højeste trin
 
   // læs det gemte – alt der ser forkert ud, bliver til 0 i stedet for at få spillet til at gå ned
   function read(key) {
@@ -21,14 +24,15 @@ const Shop = (() => {
     const data = read(key);
     for (const id in data.lv) {                                    // fjern trin der ikke findes (længere)
       const it = items.find(i => i.id === id);
-      if (!it) delete data.lv[id]; else data.lv[id] = Math.min(data.lv[id], it.cost.length);
+      if (!it) delete data.lv[id]; else data.lv[id] = Math.min(data.lv[id], top(it));
     }
     const save = () => { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} };
     const lv = id => data.lv[id] || 0;
     const find = id => items.find(i => i.id === id);
     function price(id) {
       const it = find(id);
-      return it && lv(id) < it.cost.length ? it.cost[lv(id)] : null;
+      if (!it || (!it.endless && lv(id) >= it.cost.length)) return null;   // uendelige varer har altid en pris
+      return it.endless ? Math.round(it.endless.base * Math.pow(it.endless.mul, lv(id))) : it.cost[lv(id)];
     }
     function buy(id) {
       const p = price(id);
@@ -38,16 +42,18 @@ const Shop = (() => {
     }
     function earn(n) { n = nat(n); if (n) { data.coins += n; save(); } }
     // til admin-panelet: køb alt med det samme, eller start forfra med en helt tom butik
-    function maxAll() { for (const it of items) data.lv[it.id] = it.cost.length; save(); }
+    function maxAll() { for (const it of items) data.lv[it.id] = it.endless ? Math.max(lv(it.id), 25) : it.cost.length; save(); }
     function reset() { data.coins = 0; data.lv = {}; save(); }
     const fmt = n => n.toLocaleString('en-US');
     // hele kortet er én knap, så det er nemt at ramme med et almindeligt klik
     function html() {
+      let group = null;
       return `<div class="shop-grid">${items.map(it => {
-        const n = lv(it.id), max = it.cost.length, p = price(it.id);
-        const pips = '■'.repeat(n) + '□'.repeat(max - n);
+        const n = lv(it.id), p = price(it.id);
+        const pips = it.endless ? `Lv ${n}` : '■'.repeat(n) + '□'.repeat(it.cost.length - n);
+        const head = it.group && it.group !== group ? `<div class="shop-group">${(group = it.group)}</div>` : '';
         const cls = p === null ? ' max' : data.coins < p ? ' poor' : '';
-        return `<button class="shop-item${cls}" data-buy="${it.id}">
+        return `${head}<button class="shop-item${cls}" data-buy="${it.id}">
           <span class="shop-ic">${it.icon}</span>
           <span class="shop-txt"><b>${it.name}</b><span class="shop-desc">${it.desc}</span></span>
           <span class="shop-pips">${pips}</span>
@@ -90,9 +96,13 @@ const Shop = (() => {
       .shop-pips { grid-column: 3; grid-row: 1; color: var(--shop-accent, #c33); font-size: 13px; letter-spacing: 1px; text-align: right; }
       .shop-price { grid-column: 3; grid-row: 2; font-weight: 700; color: #ffd860; text-align: right; white-space: nowrap; }
       .shop-item.poor .shop-price { color: #999; }
-      .shop-item.max .shop-price, .shop-item.max .shop-pips { color: #ffd860; }`;
+      .shop-item.max .shop-price, .shop-item.max .shop-pips { color: #ffd860; }
+      .shop-grid .shop-group { grid-column: 1 / -1; margin: 8px 2px 0; font: 700 13px system-ui, -apple-system, 'Segoe UI', sans-serif;
+        letter-spacing: 2px; text-transform: uppercase; color: var(--shop-accent, #c33); }`;
     document.head.appendChild(st);
   }
 
-  return { create, read, bind };
+  // samlet virkning af en uendelig vare: stiger hvert trin, men når aldrig loftet
+  const asymp = (n, cap, r = 0.96) => cap * (1 - Math.pow(r, n));
+  return { create, read, bind, asymp };
 })();
