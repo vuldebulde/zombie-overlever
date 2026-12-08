@@ -6,7 +6,7 @@
 // (→ drift), FWD-gas tager det fra forhjulene (→ understyring). Topfarten er præcis stats.topSpeed: luftmodstanden
 // regnes ud fra motorkraften, så tuning kan styre accel og topfart hver for sig.
 
-const GRAV = 9.81;
+const GRAV = 9.81, SNAP = 0.3, SUSP = 12;                                  // SNAP: hvor langt jorden må falde væk før bilen letter; SUSP: hvor hurtigt lodret fart følger jorden (1/s)
 const AX_A = 1.25, AX_B = 1.35, WHEELBASE = AX_A + AX_B, CG_H = 0.5;   // tyngdepunkt → for-/bagaksel, højde (m)
 const CAR_R = 1.0, PROBES = [1.25, -1.25];                               // to cirkler (for/bag) mod verden
 const MU_BASE = 1.15, ROLL0 = 0.012, YAW_DAMP = 0.35;
@@ -175,9 +175,11 @@ function vertical(b, world, h) {
     if (vn < 0) { b.vx -= 1.2 * vn * nx; b.vz -= 1.2 * vn * nz; recordHit(b, -vn, nx, nz, b.x - nx, b.z - nz, null); }
     return;
   }
+  // affjedring: bilen letter kun, når jorden falder mere end SNAP væk under dens bane (rampe-kant, skrænt) – små fald
+  // og knæk "suges op"; og den lodrette fart følger jorden blødt, så et lille trin ikke bliver til et skud opad
   const yFree = b.y + b.vy * h - GRAV * h * h;
-  if (gy < yFree - 0.03) { b.air = true; b.y = yFree; b.vy -= GRAV * h; }
-  else { b.vy = clampP((gy - b.y) / h, -40, 40); b.y = gy; }
+  if (gy < yFree - SNAP) { b.air = true; b.y = yFree; b.vy -= GRAV * h; }
+  else { const raw = clampP((gy - b.y) / h, -40, 40); b.vy += (raw - b.vy) * Math.min(1, h * SUSP); b.y = gy; }
 }
 
 // Kollision med verden: to cirkler (for og bag). Skub bilen ud og giv et stød (med drej, hvis man rammer skævt).

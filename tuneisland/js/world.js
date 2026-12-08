@@ -26,7 +26,7 @@ const RING_IN = 85;                                                   // ringvej
 function ringOff(deg, off) { const a = deg * Math.PI / 180, r = coastR(a) - RING_IN + (off || 0); return [Math.cos(a) * r, Math.sin(a) * r]; }
 
 // ---------- gitter ----------
-const CELL = 32, GN = 54, GOFF = GN * CELL / 2, ROAD_BLEND = 12, AREA_BLEND = 10;
+const CELL = 32, GN = 54, GOFF = GN * CELL / 2, ROAD_BLEND = 12, AREA_BLEND = 10, ROAD_END = 8;
 const GRID = Array.from({ length: GN * GN }, () => ({ segs: [], areas: [], ramps: [], solids: [] }));
 function cellAt(x, z) {
   const i = Math.floor((x + GOFF) / CELL), j = Math.floor((z + GOFF) / CELL);
@@ -58,22 +58,29 @@ function heightAt(x, z) {
   let h = terrain(x, z);
   const c = cellAt(x, z);
   if (!c) return h;
-  let bw = 0, bh = 0, bd = 1e9;
+  // veje og pladser i nærheden blandes VÆGTET (vægt w⁴) – aldrig "den nærmeste vinder", for det giver trin i jorden, hvor
+  // to veje mødes. Et vej-stykke forlænges med sin egen hældning forbi sine ender (så nabo-stykker af samme vej ikke giver
+  // en "trappe"), men tæller mindre jo længere forbi enden punktet ligger. Resultatet lægges oven på terrænet med den
+  // største vægt (1 på selve vejen/pladsen).
+  let wMax = 0, sk = 0, skh = 0;
   for (let i = 0; i < c.segs.length; i++) {
     const s = c.segs[i], half = s.half;
-    const t = Math.max(0, Math.min(s.len, (x - s.ax) * s.ux + (z - s.az) * s.uz));
+    const tr = (x - s.ax) * s.ux + (z - s.az) * s.uz, t = tr < 0 ? 0 : tr > s.len ? s.len : tr;
     const ex = x - s.ax - s.ux * t, ez = z - s.az - s.uz * t, d = Math.sqrt(ex * ex + ez * ez);
     if (d > half + ROAD_BLEND) continue;
-    const w = d <= half + 1 ? 1 : 1 - sstep(half + 1, half + ROAD_BLEND, d);
-    if (w > bw || (w === 1 && d < bd)) { bw = w; bd = d; bh = s.ha + (s.hb - s.ha) * t / s.len; }
+    const over = tr - t, w = (d <= half + 1 ? 1 : 1 - sstep(half + 1, half + ROAD_BLEND, d)) * (over === 0 ? 1 : 1 - sstep(0, ROAD_END, Math.abs(over)));
+    if (w <= 0) continue;
+    const k = w * w * w * w;
+    sk += k; skh += k * (s.ha + (s.hb - s.ha) * tr / s.len); if (w > wMax) wMax = w;
   }
   for (let i = 0; i < c.areas.length; i++) {
     const a = c.areas[i], o = areaOut(a, x, z);
     if (o > AREA_BLEND) continue;
-    const w = o === 0 ? 1 : 1 - sstep(0, AREA_BLEND, o);
-    if (w > bw) { bw = w; bh = a.h; }
+    const w = o === 0 ? 1 : 1 - sstep(0, AREA_BLEND, o), k = w * w * w * w;
+    if (k <= 0) continue;
+    sk += k; skh += k * a.h; if (w > wMax) wMax = w;
   }
-  if (bw > 0) h += (bh - h) * bw;
+  if (wMax > 0) h += (skh / sk - h) * wMax;
   for (let i = 0; i < c.ramps.length; i++) { const rh = rampHeight(c.ramps[i], x, z); if (rh > h) h = rh; }
   return h;
 }
@@ -242,7 +249,7 @@ function checkWater(b, dt) {
     for (let i = 1; i < pts.length; i++) {
       const [ax, az] = pts[i - 1], [bx, bz] = pts[i], len = Math.hypot(bx - ax, bz - az);
       if (len < 1e-6) continue;
-      const s = { ax, az, bx, bz, ha: hs[i - 1], hb: hs[i], len, ux: (bx - ax) / len, uz: (bz - az) / len, half: D.w / 2, road };
+      const s = { ax, az, bx, bz, ha: hs[i - 1], hb: hs[i], len, ux: (bx - ax) / len, uz: (bz - az) / len, half: D.w / 2, road, i: i - 1 };
       SEGS.push(s);
       const m = D.w / 2 + ROAD_BLEND + 6;
       gridAdd('segs', s, Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m);
@@ -265,8 +272,8 @@ function checkWater(b, dt) {
 
   // ---- pladser (flade, uden at være veje) ----
   function addArea(name, x, z, w, d, rot, surf, minH) {
-    const a = { name, x, z, w, d, rot: rot || 0, c: Math.cos(rot || 0), s: Math.sin(rot || 0), surf: surf || 'asphalt', h: 0 };
-    a.h = Math.max(minH == null ? 1.5 : minH, heightAt(x, z));
+    const a = { name, x, z, w, d, rot: rot || 0, c: Math.cos(rot || 0), s: Math.sin(rot || 0), surf: surf || 'asphalt', h: 0, minH: minH == null ? 1.5 : minH };
+    a.h = Math.max(a.minH, heightAt(x, z));
     I.areas.push(a);
     const m = Math.hypot(w, d) / 2 + AREA_BLEND + 2;
     gridAdd('areas', a, x - m, z - m, x + m, z + m);
@@ -282,6 +289,69 @@ function checkWater(b, dt) {
   const view = addArea('viewpoint', vp[0] + 10, vp[1] - 8, 34, 30, 0.3, 'asphalt');
   const [bx2, bz2] = ringOff(100, 26);
   const beachLot = addArea('beachlot', bx2, bz2, 40, 22, tang(100), 'asphalt', 1.4);
+
+  // ---- vej-højder afstemt: hvor veje mødes/krydser (og i bjergvejens hårnåle) skal de ligge i SAMME højde, og en plads
+  // ligger i samme højde som vejene langs den – ellers bliver der trin i jorden (og vejene ses i to højder). Byen og lufthavnen
+  // er flade plateauer (hårdt); resten er bløde bindinger (gennemsnit) med hårdt hældningsloft: 16 % på lige vej, 4 % i
+  // skarpe sving, 3 % i og omkring et kryds.
+  (function reconcileRoads() {
+    const MAXS = 0.16, JUNC_S = 0.03, JUNC_R = 10, BEND_S = 0.04, roads = I.roads, areas = I.areas;
+    let H = roads.map(r => r.prof.map(p => p[2]));
+    const cum = roads.map(r => { const c = [0]; for (let i = 1; i < r.pts.length; i++) c.push(c[i - 1] + Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1])); return c; });
+    const along = (ri, a, b) => { const d = Math.abs(a - b), L = roads[ri].len; return roads[ri].loop ? Math.min(d, L - d) : d; };
+    const links = roads.map(r => r.pts.map(() => [])), onArea = roads.map(r => r.pts.map(() => []));
+    // plateauer: byen og lufthavnen ligger på flad grund – alle veje og pladser derinde får én fælles højde (vejenes gennemsnit)
+    const HUBS = [{ x0: -452, x1: -188, z0: -82, z1: 102 }, { x0: 352, x1: 500, z0: -75, z1: 345 }];
+    const hubOf = (x, z) => HUBS.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1);
+    for (const q of HUBS) { let sm = 0, n = 0; roads.forEach((r, ri) => r.pts.forEach(([x, z], i) => { if (hubOf(x, z) === q) { sm += H[ri][i]; n++; } })); q.h = n ? sm / n : 2; }
+    const pins = roads.map(r => r.pts.map(([x, z]) => { const q = hubOf(x, z); return q ? q.h : null; }));
+    const fixedA = areas.map(a => { const q = hubOf(a.x, a.z); return q ? Math.max(a.minH, q.h) : null; });
+    const maxs = roads.map(r => r.pts.map(() => MAXS));
+    roads.forEach((r, ri) => {                                         // skarpe sving (> 60° inden for 30 m): næsten flade, som rigtige hårnåle
+      const P = r.pts, hd = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; return Math.atan2(b[0] - a[0], b[1] - a[1]); });
+      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length && cum[ri][j] - cum[ri][i] <= 30; j++) {
+        if (Math.abs(Math.atan2(Math.sin(hd[j] - hd[i]), Math.cos(hd[j] - hd[i]))) > Math.PI / 3) { for (let k = i; k <= j; k++) maxs[ri][k] = Math.min(maxs[ri][k], BEND_S); }
+      }
+    });
+    roads.forEach((r, ri) => r.pts.forEach(([x, z], i) => {
+      areas.forEach((a, ai) => { const o = areaOut(a, x, z); if (o <= r.w / 2 + 2) onArea[ri][i].push(ai); if (o <= r.w / 2 + JUNC_R) maxs[ri][i] = JUNC_S; });
+      const c = cellAt(x, z); if (!c) return;
+      for (const sg of c.segs) {
+        const t = Math.max(0, Math.min(sg.len, (x - sg.ax) * sg.ux + (z - sg.az) * sg.uz)), d = Math.hypot(x - sg.ax - sg.ux * t, z - sg.az - sg.uz * t);
+        if (d > r.w / 2 + sg.half + JUNC_R) continue;
+        const sj = roads.indexOf(sg.road);
+        if (sj === ri && along(ri, cum[ri][sg.i] + t, cum[ri][i]) < 1.5 * d + 2 * r.w) continue;   // egne naboer (vejen er næsten lige imellem) – men en hårnåls to ben bindes
+        maxs[ri][i] = JUNC_S;                                         // i og lige omkring et kryds: fladt
+        if (d <= r.w / 2 + sg.half + 1) links[ri][i].push([sj, sg.i, t / sg.len]);
+      }
+    }));
+    const limit = (hs, c, ms, pin) => {
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 1; i < hs.length; i++) { const ds = (c[i] - c[i - 1]) * Math.min(ms[i], ms[i - 1]); if (pin[i] == null) hs[i] = Math.max(hs[i - 1] - ds, Math.min(hs[i - 1] + ds, hs[i])); }
+        for (let i = hs.length - 2; i >= 0; i--) { const ds = (c[i + 1] - c[i]) * Math.min(ms[i], ms[i + 1]); if (pin[i] == null) hs[i] = Math.max(hs[i + 1] - ds, Math.min(hs[i + 1] + ds, hs[i])); }
+      }
+    };
+    let AH = areas.map(a => a.h);
+    for (let it = 0; it < 150; it++) {
+      const sum = areas.map(() => [0, 0]);                             // pladsens højde = gennemsnittet af vej-punkterne langs den
+      onArea.forEach((v, ri) => v.forEach((L, i) => { for (const ai of L) { sum[ai][0] += H[ri][i]; sum[ai][1]++; } }));
+      AH = areas.map((a, ai) => fixedA[ai] != null ? fixedA[ai] : Math.max(a.minH, sum[ai][1] ? sum[ai][0] / sum[ai][1] : AH[ai]));
+      const N = H.map((hs, ri) => hs.map((h, i) => {
+        if (pins[ri][i] != null) return pins[ri][i];
+        const L = links[ri][i], A = onArea[ri][i];
+        if (!L.length && !A.length) { const a = hs[i - 1] ?? h, b = hs[i + 1] ?? h; return (a + 6 * h + b) / 8; }   // let udglatning: ingen knæk hvor reglerne skifter
+        let sm = h, n = 1;
+        for (const [sj, k, f] of L) { const R2 = H[sj]; sm += R2[k] + ((R2[k + 1] ?? R2[k]) - R2[k]) * f; n++; }
+        for (const ai of A) { sm += 2 * AH[ai]; n += 2; }
+        return sm / n;
+      }));
+      N.forEach((hs, ri) => limit(hs, cum[ri], maxs[ri], pins[ri]));
+      H = N;
+    }
+    areas.forEach((a, ai) => { a.h = AH[ai]; });
+    roads.forEach((r, ri) => r.prof.forEach((p, i) => { p[2] = H[ri][i]; }));
+    for (const sg of SEGS) { const hs = H[roads.indexOf(sg.road)]; sg.ha = hs[sg.i]; sg.hb = hs[sg.i + 1]; }
+  })();
 
   // ---- ramper ----
   function addRamp(x, z, yaw, len, w, h) {
